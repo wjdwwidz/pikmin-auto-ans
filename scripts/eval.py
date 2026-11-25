@@ -10,7 +10,7 @@
   cite_hit   정답 근거 번호를 하나 이상 포함하는지 (정답 근거가 '—'면 채점 제외)
   interp_ok  [해석]이 없는 섹션만 근거로 썼는데 '원문 해석에 근거'를 붙이지 않았는지
   content    초안 내용이 기대 답변 요지와 맞는지 (judge 모델이 채점)
-결과: results/eval-<시각>.json (문항별 상세), 화면에 모델별 요약표
+결과: results/eval-<시각>.md (요약표 + 문항별 표), results/eval-<시각>.json (원자료)
 """
 import argparse
 import json
@@ -183,11 +183,60 @@ def main():
                 note = f" — {r['judge_issue']}" if r.get("judge_issue") else ""
                 print(f"  #{r['no']:>2} {','.join(miss):<28} {r['question'][:30]}{note[:90]}")
 
-    out = ROOT / "results" / f"eval-{datetime.now():%Y%m%d-%H%M%S}.json"
-    out.parent.mkdir(exist_ok=True)
-    out.write_text(json.dumps({"judge": args.judge, "results": all_results}, ensure_ascii=False, indent=1),
-                   encoding="utf-8")
-    print(f"\n상세 결과: {out.relative_to(ROOT)}")
+    stamp = f"{datetime.now():%Y%m%d-%H%M%S}"
+    outdir = ROOT / "results"
+    outdir.mkdir(exist_ok=True)
+    (outdir / f"eval-{stamp}.json").write_text(
+        json.dumps({"judge": args.judge, "results": all_results}, ensure_ascii=False, indent=1), encoding="utf-8")
+    md = outdir / f"eval-{stamp}.md"
+    md.write_text(to_markdown(all_results, args.judge, len(cases)), encoding="utf-8")
+    print(f"\n결과 표: {md.relative_to(ROOT)}")
+
+
+def cell(x):
+    return str(x).replace("|", "\\|").replace("\n", " ")
+
+
+def mark(v):
+    return "-" if v is None else ("O" if v else "X")
+
+
+def to_markdown(all_results, judge_model, n):
+    L = [f"# 모델 평가 결과 ({datetime.now():%Y-%m-%d %H:%M})", "",
+         f"- 문항: {n}개 (`data/questions.md`)",
+         f"- 내용 채점(judge): {judge_model or '없음'}",
+         "- 채점 항목: **상태** 기대 상태 일치 / **근거실재** 지어낸 근거 번호 없음 / "
+         "**정답근거** 정답 근거 포함 / **해석표시** '원문 해석' 표시를 맞게 사용 / **내용** 기대 요지와 사실관계 일치",
+         "", "## 요약", "",
+         "| 모델 | 상태 | 근거실재 | 정답근거 | 해석표시 | 내용 | 평균 응답(초) | 입력 토큰 | 캐시 토큰 | 출력 토큰 |",
+         "|---|---|---|---|---|---|---|---|---|---|"]
+    for model, res in all_results.items():
+        ok = [r for r in res if not r.get("error")]
+        sec = sum(r["seconds"] for r in ok) / max(len(ok), 1)
+        L.append(f"| {model} | {rate(ok,'status')} | {rate(ok,'cite_valid')} | {rate(ok,'cite_hit')} | "
+                 f"{rate(ok,'interp_ok')} | {rate(ok,'content')} | {sec:.1f} | "
+                 f"{sum(r['usage']['input'] for r in ok):,} | {sum(r['usage']['cache_read'] for r in ok):,} | "
+                 f"{sum(r['usage']['output'] for r in ok):,} |")
+    for model, res in all_results.items():
+        L += ["", f"## {model} 문항별", "",
+              "| # | 문의 | 유형 | 기대 상태→실제 | 근거(정답 / 실제) | 상태 | 근거실재 | 정답근거 | 해석표시 | 내용 | 비고 |",
+              "|---|---|---|---|---|---|---|---|---|---|---|"]
+        for r in res:
+            if r.get("error"):
+                L.append(f"| {r['no']} | {cell(r['question'])} | {r['type']} | 오류 | | | | | | | {cell(r['error'])} |")
+                continue
+            exp = "needs_review(카테고리)" if r["wrong_category"] else "/".join(sorted(EXPECTED_STATUS.get(r["type"], {"ok"})))
+            sc = r["score"]
+            L.append(f"| {r['no']} | {cell(r['question'])} | {r['type']}{'·잘못된 카테고리' if r['wrong_category'] else ''} | "
+                     f"{exp} → **{r['status']}** | {', '.join(r['cites']) or '—'} / {', '.join(r['citations']) or '—'} | "
+                     f"{mark(sc['status'])} | {mark(sc['cite_valid'])} | {mark(sc['cite_hit'])} | {mark(sc['interp_ok'])} | "
+                     f"{mark(sc['content'])} | {cell(r.get('judge_issue') or '')} |")
+        L += ["", f"<details><summary>{model} 초안 전문</summary>", ""]
+        for r in res:
+            if not r.get("error"):
+                L += [f"**#{r['no']} {cell(r['question'])}**", "", f"> {cell(r['draft'])}", ""]
+        L += ["</details>"]
+    return "\n".join(L) + "\n"
 
 
 if __name__ == "__main__":
