@@ -94,9 +94,11 @@ class DraftError(Exception):
     """초안 생성 실패 (관리자 화면에 사유 표시)."""
 
 
-def draft_answer(category: str, question: str, history: list[tuple[str, str]]) -> dict:
+def draft_answer(category: str, question: str, history: list[tuple[str, str]],
+                 model: str | None = None) -> dict:
     """history: 같은 고객의 이전 (문의, 최종 답변) 목록. 대화 맥락으로만 쓴다."""
-    if not MODEL:
+    model = model or MODEL
+    if not model:
         raise DraftError(".env에 OPENAI_MODEL을 설정하세요.")
     ctx = LOADED[category]
     messages = [{"role": "system", "content": ctx["system"]}]
@@ -106,7 +108,7 @@ def draft_answer(category: str, question: str, history: list[tuple[str, str]]) -
     messages.append({"role": "user", "content": f"<inquiry>\n{question}\n</inquiry>"})
     try:
         resp = client.chat.completions.create(
-            model=MODEL,
+            model=model,
             messages=messages,
             response_format={"type": "json_schema",
                              "json_schema": {"name": "cs_draft", "strict": True, "schema": SCHEMA}},
@@ -139,5 +141,5 @@ def draft_answer(category: str, question: str, history: list[tuple[str, str]]) -
         "cache_read": getattr(resp.usage.prompt_tokens_details, "cached_tokens", 0) or 0,
         "output": resp.usage.completion_tokens,
     }
-    result["model"] = MODEL
+    result["model"] = model
     return result

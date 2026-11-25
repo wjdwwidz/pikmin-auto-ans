@@ -15,3 +15,6 @@ notes/
 
 # 로컬 문의 DB
 data/app.db
+
+# 평가 결과
+results/

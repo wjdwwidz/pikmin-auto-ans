@@ -3,7 +3,7 @@ PY  := .venv/bin/python
 UV  := .venv/bin/uvicorn
 PORT ?= 8000
 
-.PHONY: help setup start dev models reset-db
+.PHONY: help setup start dev models reset-db eval
 
 help:            ## 명령어 목록 보기
 	@grep -E "^[a-z-]+:.*##" Makefile | sed "s/:.*##/\t/"
@@ -24,3 +24,6 @@ models:          ## OpenAI 계정에서 쓸 수 있는 GPT 모델 목록
 
 reset-db:        ## 저장된 문의 전부 삭제 (data/app.db 삭제, 서버 끄고 실행)
 	rm -f data/app.db
+
+eval:            ## 모델 평가. 예) make eval MODELS=gpt-4.1-mini,gpt-5-mini JUDGE=gpt-4.1 LIMIT=3
+	$(PY) -m scripts.eval --models "$(MODELS)" --judge "$(JUDGE)" $(if $(LIMIT),--limit $(LIMIT),)
