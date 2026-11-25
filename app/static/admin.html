@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>문의 검토 (관리자)</title>
+<style>
+  :root { --ok:#1f8a4c; --warn:#b26a00; --ask:#2457c5; --line:#ddd; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family:-apple-system,"Apple SD Gothic Neo",sans-serif; background:#f6f7f5; color:#222; }
+  main { max-width:1100px; margin:0 auto; padding:20px 16px; }
+  h1 { font-size:20px; margin:0 0 4px; }
+  .sub { color:#666; font-size:13px; margin-bottom:16px; }
+  .grid { display:grid; grid-template-columns: 320px 1fr; gap:16px; align-items:start; }
+  .list { background:#fff; border:1px solid var(--line); border-radius:10px; overflow:hidden; }
+  .item { padding:10px 12px; border-bottom:1px solid #eee; cursor:pointer; font-size:14px; }
+  .item:hover { background:#fafafa; } .item.sel { background:#eef5ff; }
+  .item .q { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; margin-top:3px; }
+  .pill { display:inline-block; font-size:11px; padding:2px 8px; border-radius:999px; color:#fff; margin-right:4px; }
+  .st-drafting{background:#999} .st-review{background:#d35400} .st-failed{background:#c0392b} .st-answered{background:#7f8c8d}
+  .ok{background:var(--ok)} .needs_review{background:var(--warn)} .ask_clarify{background:var(--ask)}
+  .card { background:#fff; border:1px solid var(--line); border-radius:10px; padding:16px; }
+  .label { font-size:12px; color:#666; margin:14px 0 4px; }
+  .question { white-space:pre-wrap; background:#f3f3f3; border-radius:8px; padding:10px; }
+  textarea { width:100%; min-height:170px; padding:10px; font-size:15px; line-height:1.55; border:1px solid var(--line); border-radius:8px; font-family:inherit; }
+  ul { margin:4px 0; padding-left:20px; font-size:14px; }
+  .bad { color:#c0392b; font-weight:600; }
+  .btns { display:flex; gap:8px; margin-top:10px; }
+  button { padding:9px 16px; border-radius:8px; border:1px solid #222; background:#222; color:#fff; font-size:14px; cursor:pointer; }
+  button.sec { background:#fff; color:#222; border-color:var(--line); }
+  button:disabled { opacity:.4; cursor:default; }
+  .empty { color:#888; padding:20px; text-align:center; }
+  .meta { font-size:12px; color:#999; margin-top:10px; }
+  #login { max-width:320px; margin:80px auto; }
+  #login input { width:100%; padding:10px; font-size:15px; border:1px solid var(--line); border-radius:8px; margin:8px 0; }
+  .err { color:#c0392b; font-size:13px; }
+  .filter { display:flex; gap:6px; margin-bottom:8px; }
+  .filter button { padding:5px 10px; font-size:12px; }
+</style>
+</head>
+<body>
+<div id="login" class="card" hidden>
+  <h1>관리자 로그인</h1>
+  <form id="lf"><input id="pw" type="password" placeholder="관리자 비밀번호" autocomplete="current-password">
+  <button>로그인</button> <span id="lerr" class="err"></span></form>
+</div>
+
+<main id="app" hidden>
+  <h1>문의 검토</h1>
+  <div class="sub">AI 초안을 확인·수정한 뒤 승인하면 고객에게 전송됩니다. 승인 전에는 고객에게 아무것도 보이지 않습니다.</div>
+  <div class="grid">
+    <div>
+      <div class="filter">
+        <button class="sec" data-f="open">처리 대기</button>
+        <button class="sec" data-f="all">전체</button>
+      </div>
+      <div class="list" id="list"></div>
+    </div>
+    <div id="detail" class="card"><div class="empty">왼쪽에서 문의를 선택하세요.</div></div>
+  </div>
+</main>
+<script>
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const STATE = { drafting:"AI 작성 중", review:"검토 대기", failed:"초안 실패", answered:"전송 완료" };
+const AI = { ok:"AI: 바로 사용 가능", needs_review:"AI: 확인 필요", ask_clarify:"AI: 되묻기 권장" };
+let items = [], selected = null, filter = "open", cats = {}, dirty = false;
+
+async function api(path, opts = {}) {
+  const r = await fetch(path, {headers: {"Content-Type": "application/json"}, ...opts});
+  if (r.status === 401) { showLogin(); throw new Error("401"); }
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(d.detail || "오류가 발생했습니다.");
+  return d;
+}
+function showLogin() { $("#login").hidden = false; $("#app").hidden = true; }
+
+$("#lf").onsubmit = async (e) => {
+  e.preventDefault(); $("#lerr").textContent = "";
+  try {
+    await api("/api/admin/login", {method:"POST", body: JSON.stringify({password: $("#pw").value})});
+    $("#pw").value = ""; $("#login").hidden = true; $("#app").hidden = false; load();
+  } catch (err) { if (err.message !== "401") $("#lerr").textContent = err.message; else $("#lerr").textContent = "비밀번호가 틀렸습니다."; }
+};
+
+document.querySelectorAll(".filter button").forEach(b => b.onclick = () => { filter = b.dataset.f; renderList(); });
+
+async function load() {
+  try { items = await api("/api/admin/inquiries"); } catch { return; }
+  $("#app").hidden = false; $("#login").hidden = true;
+  renderList();
+  // 편집 중이 아니면 선택된 문의 상세도 갱신 (AI 작성 완료 등 반영)
+  if (selected && !dirty) renderDetail();
+}
+
+function renderList() {
+  const shown = items.filter(i => filter === "all" || i.state !== "answered");
+  $("#list").innerHTML = shown.length ? shown.map(i => `
+    <div class="item ${i.id === selected ? "sel" : ""}" data-id="${i.id}">
+      <span class="pill st-${i.state}">${STATE[i.state]}</span>
+      ${i.ai_result ? `<span class="pill ${i.ai_result.status}">${AI[i.ai_result.status]}</span>` : ""}
+      <div class="q">#${i.id} [${esc(cats[i.category] || i.category)}] ${esc(i.question)}</div>
+    </div>`).join("") : `<div class="empty">문의가 없습니다.</div>`;
+  document.querySelectorAll(".item").forEach(el => el.onclick = () => {
+    if (dirty && !confirmLeave()) return;
+    selected = Number(el.dataset.id); dirty = false; renderList(); renderDetail();
+  });
+}
+function confirmLeave() { return window.confirm("수정 중인 답변이 있어요. 이동할까요?"); }
+
+function renderDetail() {
+  const i = items.find(x => x.id === selected);
+  if (!i) return;
+  const r = i.ai_result;
+  const answered = i.state === "answered";
+  const sources = r && r.sources.length
+    ? `<ul>${r.sources.map(s => s.valid
+        ? `<li><b>${esc(s.id)}</b> ${esc(s.title)}${s.url ? ` · <a href="${esc(s.url)}" target="_blank" rel="noopener">원문</a>` : ""}</li>`
+        : `<li class="bad">${esc(s.id)} — 문서에 없는 번호 (AI가 잘못 인용)</li>`).join("")}</ul>`
+    : (r ? `<div class="bad">근거 없음</div>` : "");
+  const warn = r && r.status === "ok" && r.reasons.length
+    ? `<div class="bad">상태는 '바로 사용 가능'인데 확인 이유가 있어요. 내용을 꼭 확인하세요.</div>` : "";
+  $("#detail").innerHTML = `
+    <span class="pill st-${i.state}">${STATE[i.state]}</span>
+    ${r ? `<span class="pill ${r.status}">${AI[r.status]}</span>` : ""}
+    <div class="label">고객 문의 #${i.id} · ${esc(cats[i.category] || i.category)} · ${esc(i.created_at)}</div>
+    <div class="question">${esc(i.question)}</div>
+    ${i.state === "drafting" ? `<div class="label">AI가 초안을 작성 중이에요…</div>` : ""}
+    ${i.state === "failed" ? `<div class="label bad">초안 생성 실패: ${esc(i.ai_error)}</div>` : ""}
+    ${r && r.clarify_question ? `<div class="label">AI가 제안한 되물을 질문</div><div>${esc(r.clarify_question)}</div>` : ""}
+    ${r && r.reasons.length ? `<div class="label">AI가 표시한 확인 이유</div><ul>${r.reasons.map(x => `<li>${esc(x)}</li>`).join("")}</ul>` : ""}
+    ${warn}
+    ${r ? `<div class="label">근거</div>${sources}` : ""}
+    <div class="label">${answered ? "고객에게 전송한 답변" : "고객에게 보낼 답변 (수정 가능)"}</div>
+    <textarea id="ans" ${answered ? "readonly" : ""}>${esc(answered ? i.final_answer : (r ? r.draft : ""))}</textarea>
+    ${answered ? `<div class="meta">전송: ${esc(i.answered_at)}</div>` : `
+    <div class="btns">
+      <button id="approve">승인하고 전송</button>
+      <button class="sec" id="regen" ${i.state === "drafting" ? "disabled" : ""}>AI 초안 다시 만들기</button>
+    </div><div id="derr" class="err"></div>`}
+    ${r ? `<div class="meta">${esc(r.model)} · 토큰 입력 ${r.usage.input} (캐시 ${r.usage.cache_read}) · 출력 ${r.usage.output}</div>` : ""}`;
+  if (answered) return;
+  $("#ans").oninput = () => { dirty = true; };
+  $("#approve").onclick = async () => {
+    const answer = $("#ans").value.trim();
+    if (!answer) { $("#derr").textContent = "답변을 입력하세요."; return; }
+    try {
+      await api(`/api/admin/inquiries/${i.id}/approve`, {method:"POST", body: JSON.stringify({answer})});
+      dirty = false; await load();
+    } catch (e) { $("#derr").textContent = e.message; }
+  };
+  $("#regen").onclick = async () => {
+    if (dirty && !confirmLeave()) return;
+    try { await api(`/api/admin/inquiries/${i.id}/regenerate`, {method:"POST"}); dirty = false; await load(); }
+    catch (e) { $("#derr").textContent = e.message; }
+  };
+}
+
+(async () => {
+  for (const c of await (await fetch("/api/categories")).json()) cats[c.id] = c.label;
+  await load();
+  setInterval(load, 4000);
+})();
+</script>
+</body>
+</html>
