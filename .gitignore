@@ -12,3 +12,6 @@ __pycache__/
 
 # 개인 작업 노트 (기술 선택, 진행 기록)
 notes/
+
+# 로컬 문의 DB
+data/app.db
