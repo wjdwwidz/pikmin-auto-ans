@@ -1,0 +1,14 @@
+# 원문 저장본 (로컬 참고용, 공개 금지)
+data/raw/*
+!data/raw/README.md
+
+# 비밀 값
+.env
+
+# 의존성
+node_modules/
+__pycache__/
+.venv/
+
+# 개인 작업 노트 (기술 선택, 진행 기록)
+notes/
