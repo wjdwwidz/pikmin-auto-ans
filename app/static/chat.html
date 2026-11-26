@@ -10,6 +10,9 @@
   .wrap { max-width:520px; height:100vh; margin:0 auto; display:flex; flex-direction:column; background:#fff; }
   header { padding:14px 16px; background:#2fae5f; color:#fff; font-weight:700; }
   header small { display:block; font-weight:400; opacity:.85; font-size:12px; margin-top:2px; }
+  header { display:flex; align-items:center; justify-content:space-between; gap:10px; }
+  button.new { flex:none; border:1px solid rgba(255,255,255,.7); background:transparent; color:#fff; border-radius:999px; padding:5px 11px; font-size:12px; cursor:pointer; }
+  button.new:hover { background:rgba(255,255,255,.15); }
   #log { flex:1; overflow-y:auto; padding:16px; display:flex; flex-direction:column; gap:10px; }
   .msg { max-width:82%; padding:10px 13px; border-radius:14px; line-height:1.55; white-space:pre-wrap; font-size:15px; }
   .me  { align-self:flex-end; background:#2fae5f; color:#fff; border-bottom-right-radius:4px; }
@@ -29,7 +32,8 @@
 </head>
 <body>
 <div class="wrap">
-  <header>피크민 블룸 챗봇<small id="sub">담당자가 확인한 뒤 답변을 드려요</small></header>
+  <header><div>피크민 블룸 챗봇<small id="sub">담당자가 확인한 뒤 답변을 드려요</small></div>
+    <button type="button" class="new" id="newChat">새 대화</button></header>
   <div id="log"></div>
   <form id="f">
     <textarea id="q" placeholder="먼저 위에서 문의 종류를 골라 주세요" disabled></textarea>
@@ -92,8 +96,9 @@ function render() {
 }
 
 async function refresh() {
-  const r = await fetch(`/api/inquiries?session_id=${encodeURIComponent(sid)}`);
-  if (r.ok) {
+  const asked = sid;
+  const r = await fetch(`/api/inquiries?session_id=${encodeURIComponent(asked)}`);
+  if (r.ok && asked === sid) {  // 응답을 기다리는 사이 새 대화를 시작했으면 버린다
     const next = await r.json();
     if (JSON.stringify(next) !== JSON.stringify(items)) { items = next; render(); }
   }
@@ -117,6 +122,14 @@ $("#f").onsubmit = async (e) => {
 $("#q").addEventListener("keydown", (e) => {
   if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); $("#f").requestSubmit(); }
 });
+// 새 대화: 고객 ID를 새로 만들어 빈 대화로 시작한다. 이전 대화는 서버(관리자 화면)에 그대로 남는다.
+$("#newChat").onclick = () => {
+  sid = crypto.randomUUID(); localStorage.setItem("sid", sid);
+  category = null; items = []; notices = [];
+  $("#q").value = ""; $("#q").disabled = true; $("#send").disabled = true;
+  $("#q").placeholder = "먼저 위에서 문의 종류를 골라 주세요";
+  render();
+};
 function alertMsg(t) { $("#log").insertAdjacentHTML("beforeend", `<div class="msg bot wait">${esc(t)}</div>`); }
 
 (async () => {
