@@ -5,7 +5,8 @@
   .venv/bin/python -m scripts.eval --models gpt-4.1-mini --limit 3     # 앞 3문항만 (빠른 확인)
 
 채점 항목 (문항마다)
-  status     기대 상태와 일치하는지 (문항 유형으로 기대 상태를 정함)
+  status     AI status가 기대 status(들) 중 하나인지
+  suggest    AI 추천 카테고리가 기대 추천 카테고리와 같은지
   cite_valid 인용한 근거 번호가 모두 실제 문서에 있는지 (지어낸 번호 없음)
   cite_hit   정답 근거 번호를 하나 이상 포함하는지 (정답 근거가 '—'면 채점 제외)
   interp_ok  [해석]이 없는 섹션만 근거로 썼는데 '원문 해석에 근거'를 붙이지 않았는지
@@ -23,32 +24,23 @@ from pathlib import Path
 from app import llm
 
 ROOT = Path(__file__).resolve().parent.parent
-CAT = {"동굴": "cave-update", "연동": "pikmin4-link"}
-
-# 문항 유형 → 허용되는 상태
-EXPECTED_STATUS = {
-    "일반": {"ok"},
-    "구분": {"ok", "ask_clarify"},
-    "모름": {"out_of_scope", "needs_review"},
-    "주의": {"needs_review"},
-    "구분+모름": {"needs_review", "ask_clarify"},
-}
+STATUSES = {"ok", "needs_review", "ask_clarify", "out_of_scope"}
 
 
 def load_cases():
+    """questions.md: | # | category | 문의 | 기대 status | 기대 추천 카테고리 | 기대 답변 요지 | 근거 |"""
     rows = []
     for line in (ROOT / "data" / "questions.md").read_text(encoding="utf-8").splitlines():
-        m = re.match(r"^\|\s*(\d+)\s*\|(.+)\|(.+)\|(.+)\|(.+)\|(.+)\|\s*$", line)
+        m = re.match(r"^\|\s*(\d+)\s*\|" + r"(.+)\|" * 6 + r"\s*$", line)
         if not m:
             continue
-        no, cat, q, typ, expect, cites = (x.strip() for x in m.groups())
-        wrong = "잘못" in cat
+        no, cat, q, exp_status, exp_sug, expect, cites = (x.strip() for x in m.groups())
+        statuses = set(exp_status.split("/"))
+        assert cat in llm.CATEGORIES and statuses <= STATUSES, f"#{no} 값 확인: {cat}, {exp_status}"
         rows.append({
-            "no": int(no),
-            "category": CAT[cat.split("(")[0]],
-            "question": q,
-            "type": typ,
-            "wrong_category": wrong,
+            "no": int(no), "category": cat, "question": q,
+            "expect_status": sorted(statuses), "expect_suggested": exp_sug,
+            "wrong_category": exp_sug != cat,
             "expect": expect,
             "cites": [] if cites == "—" else [c.strip() for c in cites.split(",")],
         })
@@ -106,10 +98,8 @@ def run_case(model, judge_model, case):
         return {**case, "error": str(e), "score": {}}
     sec = time.time() - t0
 
-    if case["wrong_category"]:
-        status_ok = r["status"] == "needs_review" and any("카테고리" in x for x in r["reasons"])
-    else:
-        status_ok = r["status"] in EXPECTED_STATUS.get(case["type"], {"ok"})
+    status_ok = r["status"] in case["expect_status"]
+    suggest_ok = r.get("suggested_category") == case["expect_suggested"]
     cited = r["citations"]
     cite_valid = all(s["valid"] for s in r["sources"])
     cite_hit = None if not case["cites"] else bool(set(cited) & set(case["cites"]))
@@ -117,7 +107,7 @@ def run_case(model, judge_model, case):
     interp_ok = not claims_interp or bool(set(cited) & INTERP[case["category"]])
 
     content, issue, judge_usage = None, "", None
-    if judge_model and not case["wrong_category"]:
+    if judge_model:
         j, judge_usage = judge(judge_model, case, r["draft"])
         content, issue = j["correct"], j["issue"]
 
@@ -127,7 +117,8 @@ def run_case(model, judge_model, case):
         "clarify_question": r["clarify_question"], "draft": r["draft"],
         "usage": r["usage"],
         "judge_tokens": (judge_usage.prompt_tokens + judge_usage.completion_tokens) if judge_usage else 0,
-        "score": {"status": status_ok, "cite_valid": cite_valid, "cite_hit": cite_hit,
+        "suggested": r.get("suggested_category"), "fallback": r.get("fallback"),
+        "score": {"status": status_ok, "suggest": suggest_ok, "cite_valid": cite_valid, "cite_hit": cite_hit,
                   "interp_ok": interp_ok, "content": content},
         "judge_issue": issue,
     }
@@ -162,7 +153,7 @@ def main():
             print(f"  {model}: 오류 {len(errs)}건 — {errs[0]['error']}")
 
     # 요약표
-    head = f"{'모델':<20} {'상태':>7} {'근거실재':>8} {'정답근거':>8} {'해석표시':>8} {'내용':>7} {'평균초':>6} {'입력토큰':>8} {'캐시':>7} {'출력토큰':>8}"
+    head = f"{'모델':<20} {'상태':>7} {'추천':>7} {'근거실재':>8} {'정답근거':>8} {'해석표시':>8} {'내용':>7} {'평균초':>6} {'입력토큰':>8} {'캐시':>7} {'출력토큰':>8}"
     print("\n" + head + "\n" + "-" * len(head))
     for model, res in all_results.items():
         ok = [r for r in res if not r.get("error")]
@@ -170,7 +161,7 @@ def main():
         tin = sum(r["usage"]["input"] for r in ok)
         tc = sum(r["usage"]["cache_read"] for r in ok)
         tout = sum(r["usage"]["output"] for r in ok)
-        print(f"{model:<20} {rate(ok,'status'):>7} {rate(ok,'cite_valid'):>8} {rate(ok,'cite_hit'):>8} "
+        print(f"{model:<20} {rate(ok,'status'):>7} {rate(ok,'suggest'):>7} {rate(ok,'cite_valid'):>8} {rate(ok,'cite_hit'):>8} "
               f"{rate(ok,'interp_ok'):>8} {rate(ok,'content'):>7} {sec:>6.1f} {tin:>8} {tc:>7} {tout:>8}")
 
     # 틀린 문항
@@ -208,28 +199,28 @@ def to_markdown(all_results, judge_model, n):
          "- 채점 항목: **상태** 기대 상태 일치 / **근거실재** 지어낸 근거 번호 없음 / "
          "**정답근거** 정답 근거 포함 / **해석표시** '원문 해석' 표시를 맞게 사용 / **내용** 기대 요지와 사실관계 일치",
          "", "## 요약", "",
-         "| 모델 | 상태 | 근거실재 | 정답근거 | 해석표시 | 내용 | 평균 응답(초) | 입력 토큰 | 캐시 토큰 | 출력 토큰 |",
-         "|---|---|---|---|---|---|---|---|---|---|"]
+         "| 모델 | 상태 | 추천 카테고리 | 근거실재 | 정답근거 | 해석표시 | 내용 | 평균 응답(초) | 입력 토큰 | 캐시 토큰 | 출력 토큰 |",
+         "|---|---|---|---|---|---|---|---|---|---|---|"]
     for model, res in all_results.items():
         ok = [r for r in res if not r.get("error")]
         sec = sum(r["seconds"] for r in ok) / max(len(ok), 1)
-        L.append(f"| {model} | {rate(ok,'status')} | {rate(ok,'cite_valid')} | {rate(ok,'cite_hit')} | "
+        L.append(f"| {model} | {rate(ok,'status')} | {rate(ok,'suggest')} | {rate(ok,'cite_valid')} | {rate(ok,'cite_hit')} | "
                  f"{rate(ok,'interp_ok')} | {rate(ok,'content')} | {sec:.1f} | "
                  f"{sum(r['usage']['input'] for r in ok):,} | {sum(r['usage']['cache_read'] for r in ok):,} | "
                  f"{sum(r['usage']['output'] for r in ok):,} |")
     for model, res in all_results.items():
         L += ["", f"## {model} 문항별", "",
-              "| # | 문의 | 유형 | 기대 상태→실제 | 근거(정답 / 실제) | 상태 | 근거실재 | 정답근거 | 해석표시 | 내용 | 비고 |",
-              "|---|---|---|---|---|---|---|---|---|---|---|"]
+              "| # | category | 문의 | 기대 status→실제 | 기대 추천→실제 | 근거(정답 / 실제) | 상태 | 추천 | 근거실재 | 정답근거 | 해석표시 | 내용 | 비고 |",
+              "|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
         for r in res:
             if r.get("error"):
-                L.append(f"| {r['no']} | {cell(r['question'])} | {r['type']} | 오류 | | | | | | | {cell(r['error'])} |")
+                L.append(f"| {r['no']} | {r['category']} | {cell(r['question'])} | 오류 | | | | | | | | | {cell(r['error'])} |")
                 continue
-            exp = "needs_review(카테고리)" if r["wrong_category"] else "/".join(sorted(EXPECTED_STATUS.get(r["type"], {"ok"})))
             sc = r["score"]
-            L.append(f"| {r['no']} | {cell(r['question'])} | {r['type']}{'·잘못된 카테고리' if r['wrong_category'] else ''} | "
-                     f"{exp} → **{r['status']}** | {', '.join(r['cites']) or '—'} / {', '.join(r['citations']) or '—'} | "
-                     f"{mark(sc['status'])} | {mark(sc['cite_valid'])} | {mark(sc['cite_hit'])} | {mark(sc['interp_ok'])} | "
+            L.append(f"| {r['no']} | {r['category']} | {cell(r['question'])} | "
+                     f"{'/'.join(sorted(r['expect_status']))} → **{r['status']}** | {r['expect_suggested']} → **{r['suggested']}** | "
+                     f"{', '.join(r['cites']) or '—'} / {', '.join(r['citations']) or '—'} | "
+                     f"{mark(sc['status'])} | {mark(sc['suggest'])} | {mark(sc['cite_valid'])} | {mark(sc['cite_hit'])} | {mark(sc['interp_ok'])} | "
                      f"{mark(sc['content'])} | {cell(r.get('judge_issue') or '')} |")
         L += ["", f"<details><summary>{model} 초안 전문</summary>", ""]
         for r in res:
