@@ -2,6 +2,7 @@
 import json
 import os
 import re
+from difflib import SequenceMatcher
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -13,13 +14,18 @@ load_dotenv(ROOT / ".env")
 
 MODEL = os.environ.get("OPENAI_MODEL", "")
 SOURCES = json.loads((ROOT / "data" / "sources.json").read_text(encoding="utf-8"))
+NEWS_URL = "https://pikminbloom.com/ko/news"
+# 출처 질문 판별: 모델 판단이 흔들려서, 이런 단어가 있으면 서버가 출처 질문으로 본다
+SOURCE_RE = r"주소|링크|url|원문|출처|홈페이지|사이트"
 
 CATEGORIES = {
     "cave-update": {
         "label": "동굴 업데이트",
-        "scope": "신규 기능 '비밀 동굴'의 이용 방법·규칙",
+        "thumbnail": "https://lh3.googleusercontent.com/tWWfDmQwZIkMDbd1C55n5hSGdiFpCQOBu9oS7J0ZmwimkI5-IF5X1eLzIyxGbUwMTMJlYVaPhUinIn7PRXCY7C51S3Fe4g8JWcpd3VQWZRUa=w800-e365",  # 공지 썸네일: 카테고리를 고를 때만 표시
+        "scope": "신규 기능 '비밀 동굴'의 이용 방법·규칙, 출시 기념 모종 보너스 이벤트",
         "topics": "오픈 일정, 해금 조건, 동굴 지도 획득·보관·소멸, 동굴 드론, 피크민 파견, 탐험·이동 시간, 원주생물 전투·호루라기, "
-                  "평가·보물·보물 도감, 탐험 종료, 전투 후 피크민 휴식(24시간)·밀접도, 알림",
+                  "평가·보물·보물 도감, 탐험 종료, 전투 후 피크민 휴식(24시간)·밀접도, 알림, "
+                  "동굴 출시 기념 모종 보너스 이벤트(모종 서치 2개 확정·성장 속도 10%, ~2027-01-19)",
         "guide": {"title": "비밀 동굴 도움말",
                   "url": "https://scopelyexplore.helpshift.com/hc/ko/11-pikmin-bloom/faq/2653-secret-cave/"},
         "rules": """- (일반)/(특별)/(연습) 표시가 붙은 규칙은 지도 종류에 따라 답이 다르다. 문의에서 지도 종류를 알 수 없으면
@@ -38,10 +44,37 @@ CATEGORIES = {
 - 한국 18세 미만 닌텐도 어카운트는 캠페인 대상이 아니다. 나이·국가가 관련될 수 있으면 이를 안내한다.
 - 이미 받은 특전의 재지급, 어카운트 이전·복구 요청은 status를 "needs_review"로 둔다.""",
     },
+    "flower-forecast": {
+        "label": "12월의 빅 플라워 예보",
+        "thumbnail": "https://lh3.googleusercontent.com/WiG314D_6EewR4Dd8cr12Pqu8REhfgdh2_vofgv_4JX5WTlI4mrfVU2-I7-ZSbEsJOBnPHt5hX8gWvbmBuR1ze_s2KV9qNopLmj04XB-8fI",
+        "scope": "12월 이달의 꽃(애기괭이밥)·빅 플라워 예보·정수·커뮤니티 데이 일정",
+        "topics": "이달의 꽃 애기괭이밥(하양·노랑·빨강·파랑), 애기괭이밥 피크민 버섯 전투 강화, 빅 플라워로 필 수 있는 꽃 "
+                  "(포인세티아·설강화·샐비어·프림로즈·제라늄·애기괭이밥), 버섯 과일에서 얻는 정수, 12월 커뮤니티 데이(12/12~13)",
+        "guide": {"title": "12월의 빅 플라워 예보 공지",
+                  "url": "https://pikminbloom.com/ko/news/dec26-flowerforecast"},
+        "rules": """- 커뮤니티 데이는 날짜(12/12~13)만 공지됐다. 세부 내용(보너스·이벤트 꽃 등)을 물으면 아직 공개되지 않았다고 답한다.
+- 빅 플라워가 어떤 꽃으로 필지는 '가능성'이다. 확정이나 확률을 말하지 않는다.""",
+    },
+    "holiday-event": {
+        "label": "홀리데이 이벤트",
+        "thumbnail": "https://lh3.googleusercontent.com/gSUglfgOMqw8FW08AqPS-ozCcqIQCQifRir43-xaoEjfY1rFuicjHlXrJvS1Ip5TkQxVnY5wFFZVT9tkFi2eXkIKtu8XCiU4cJA7sBQ5BA=w800-e365",
+        "scope": "2026년 12월 홀리데이 이벤트(핸드벨 데코피크민) 일정·보상",
+        "topics": "이벤트 기간, 도전 임무·핸드벨 데코피크민 모종, 프리미엄 이벤트 패스, 얼리 버드 보너스, 스노 글로브 임무·Mii 코스튬, "
+                  "2025 장식·방울 장식 데코피크민, 특이 버섯·미스터리 상자·버섯 배틀 메가폰, 숍 아이템, 스페셜 임무 티켓, 친구 초대 모종",
+        "guide": {"title": "홀리데이 이벤트 공지",
+                  "url": "https://pikminbloom.com/ko/news/dec26-holidayevent"},
+        "rules": """- 날짜·시간은 모두 현지 시간 기준이다. 판매·적용 기간이 항목마다 다르니(12/1~31, 12/16~1/7, 2/28 마감) 해당 항목의 기간으로 답한다.
+- 공지에 없는 확률(랜덤 보상·모종 색 확률), 결제·환불 요청은 status를 "needs_review"로 둔다.""",
+    },
 }
 
 
-SECTION_RE = r"^#{2,3} ((?:S|Q|P|PQ)-\d{2}) (.+)$"  # "## S-05 제목" / "### Q-16 제목" / "## P-03" / "### PQ-01"
+IMAGE_RE = r"^!\[([^\]]*)\]\((https://[^)\s]+)\)[ \t]*\n?"  # 문서 속 이미지 줄: ![설명](https://...)
+# {섹션 번호: [{"alt", "url"}]} — 답변 근거 섹션의 본문 이미지(정보성)를 채팅 화면에 붙일 때 쓴다.
+# 공지 썸네일은 여기 넣지 않고 CATEGORIES의 "thumbnail"로 둔다 (카테고리를 고를 때만 표시).
+IMAGES = {}
+
+SECTION_RE = r"^#{2,3} ([A-Z]{1,2}-\d{2}) (.+)$"  # "## S-05 제목" / "### Q-16 제목" / "## P-03" / "### PQ-01" / "## H-00" (영문 대문자 1~2자 + 두 자리)
 
 
 def load_category(cat: str):
@@ -50,13 +83,16 @@ def load_category(cat: str):
     docs, titles, interp = [], {}, set()
     for f in files:
         text = f.read_text(encoding="utf-8")
-        docs.append(f'<page file="{f.name}">\n{text}\n</page>')
+        docs.append(f'<page file="{f.name}">\n{re.sub(IMAGE_RE, "", text, flags=re.M)}\n</page>')  # 이미지 주소는 AI에게 보내지 않는다
         titles.update(re.findall(SECTION_RE, text, flags=re.M))
-        parts = re.split(r"^#{2,3} ((?:S|Q|P|PQ)-\d{2}) ", text, flags=re.M)
+        parts = re.split(r"^#{2,3} ([A-Z]{1,2}-\d{2}) ", text, flags=re.M)
         for sec_id, body in zip(parts[1::2], parts[2::2]):
             body = re.split(r"^# ", body, flags=re.M)[0]  # 다음 큰 제목(# ...) 전까지만
             if "[해석]" in body:
                 interp.add(sec_id)
+            imgs = [{"alt": a, "url": u} for a, u in re.findall(IMAGE_RE, body, flags=re.M)]
+            if imgs:
+                IMAGES[sec_id] = imgs
     return "\n\n".join(docs), titles, interp
 
 
@@ -97,6 +133,8 @@ def build_system(cat: str, policy: str) -> str:
    순서나 여러 항목을 나열할 때는 한 줄에 하나씩 "- "로 시작한다. 마크다운 기호(#, **, 표)는 쓰지 않는다.
 7. 문의에 붙은 <today>(한국 시간 오늘 날짜)와 비교해 시제를 정한다. 아직 오지 않은 일정은
    "~에 오픈될 예정입니다"처럼 예정으로, 지난 일정은 "~에 오픈되었습니다"처럼 쓴다. 날짜가 오늘이면 시각까지 비교한다.
+8. 고객이 답변의 원문·공지·출처·링크·주소를 물으면 asks_source를 true로 둔다. 출처 안내 문장과 주소는
+   시스템이 붙이므로 초안에는 주소를 쓰지 않는다(필요하면 짧은 인사만). 그 밖에는 asks_source를 false로 둔다.
 
 이 카테고리 규칙
 {c["rules"]}
@@ -120,8 +158,10 @@ def build_schema(section_ids: list[str]) -> dict:
             "reasons": {"type": "array", "items": {"type": "string"},
                         "description": "needs_review·ask_clarify·out_of_scope인 이유. ok면 빈 배열"},
             "clarify_question": {"type": "string", "description": "되물을 질문. 없으면 빈 문자열"},
+            "asks_source": {"type": "boolean",
+                            "description": "고객이 공지·원문·출처의 주소나 링크를 달라고 했으면 true (예: '공지 주소 줘', '원문 링크', '어디서 보고 알려줘')"},
         },
-        "required": ["suggested_category", "found_in_policy", "draft", "status", "citations", "reasons", "clarify_question"],
+        "required": ["suggested_category", "found_in_policy", "draft", "status", "citations", "reasons", "clarify_question", "asks_source"],
         "additionalProperties": False,
     }
 
@@ -144,6 +184,19 @@ LOADED[ALL] = {"system": build_system(ALL, "\n\n".join(_all_docs)), "titles": _a
                "interp": _all_interp, "schema": build_schema(sorted(_all_titles))}
 
 INTERP_NOTE = "원문 해석에 근거"
+
+
+def page_urls(cat: str) -> list[str]:
+    """카테고리 문서 머리말의 원문 url 목록 (출처를 물으면 서버가 이 주소를 붙인다)."""
+    out = []
+    for f in sorted((ROOT / "data" / "policy" / cat).glob("*.md")):
+        m = re.search(r"^url: (https://\S+)", f.read_text(encoding="utf-8"), flags=re.M)
+        if m and m.group(1) not in out:
+            out.append(m.group(1))
+    return out
+
+
+PAGES = {_cat: page_urls(_cat) for _cat in CATEGORIES}
 
 
 def category_guide(cat: str) -> str:
@@ -221,6 +274,12 @@ def draft_answer(category: str, question: str, history: list[tuple[str, str]],
     result, usage = _call(ctx, messages, model, effort)
     usages = [usage]
     first_sug = result.get("suggested_category")
+    # 출처(원문 주소) 질문은 내용 질문이 아니므로 다른 카테고리로 넘기거나 전체 문서를 다시 찾지 않는다
+    asks_source = bool(result.get("asks_source") or re.search(SOURCE_RE, question, flags=re.I))
+    result["asks_source"] = asks_source
+    if asks_source:
+        result["suggested_category"] = first_sug = category
+        result["found_in_policy"] = True
 
     # 2차: 다른 카테고리 주제이거나, 고른 문서에서 답을 못 찾았으면 전체 문서로 다시 찾기
     result["fallback"] = None
@@ -254,6 +313,13 @@ def draft_answer(category: str, question: str, history: list[tuple[str, str]],
         result["redirect"] = {"from": category, "to": sug, "label": CATEGORIES[sug]["label"], **g}
         result["draft"] = (result["draft"].rstrip() + "\n\n" + category_guide(sug))
 
+    # 출처를 물으면 안내 문장과 이 카테고리 문서의 원문 주소를 서버가 붙인다 (모델이 주소를 쓰지 않게)
+    if asks_source:
+        result["citations"] = []
+        urls = PAGES.get(category) or [u for v in PAGES.values() for u in v]
+        result["draft"] = (f"이 챗봇은 Pikmin Bloom 공식 공지({NEWS_URL})와 도움말을 바탕으로 답변해요.\n"
+                           "이 카테고리의 원문은 아래에서 확인하실 수 있어요.\n" + "\n".join(urls))
+
     # '원문 해석' 표시는 모델이 아니라 서버가 판정한다:
     # 인용한 섹션 중 [해석] 표시가 있는 섹션이 있을 때만 붙인다.
     result["reasons"] = [x for x in result["reasons"] if "해석" not in x]
@@ -274,4 +340,18 @@ def draft_answer(category: str, question: str, history: list[tuple[str, str]],
         "calls": len(usages),
     }
     result["model"] = model
+    # 이전 답변과 거의 같은 답이 또 나오면, 새 대화를 시작해 보라는 안내를 서버가 붙인다
+    result["repeated"] = any(a and SequenceMatcher(None, _norm(a), _norm(result["draft"])).ratio() >= REPEAT_RATIO
+                             for _, a in history[-3:])
+    if result["repeated"]:
+        result["draft"] = result["draft"].rstrip() + "\n\n" + REPEAT_NOTE
     return result
+
+
+REPEAT_RATIO = 0.65  # 이전 답변과 이 이상 비슷하면 '반복'으로 본다
+REPEAT_NOTE = "같은 답변이 반복된다면 위쪽의 '새 대화' 버튼을 눌러 새 대화를 시작해 보세요."
+
+
+def _norm(s: str) -> str:
+    """비교용: 이미 붙은 반복 안내를 빼고 공백을 없앤다."""
+    return re.sub(r"\s+", "", s.replace(REPEAT_NOTE, ""))

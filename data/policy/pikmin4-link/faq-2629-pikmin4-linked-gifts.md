@@ -2,6 +2,7 @@
 category: pikmin4-link
 page: "피크민 4 Nintendo Switch 2 Edition + 누구나 도전! 계획력 테스트" 연동 특전을 Pikmin Bloom에서 받는 방법 (도움말 FAQ)
 url: https://scopelyexplore.helpshift.com/hc/ko/11-pikmin-bloom/faq/2629-how-to-receive-the-nintendo-switch-2-edition-dandori-academy-linked-gifts-in-pikmin-bloom/
+checked: 2026-11-27
 ---
 # "피크민 4" 연동 특전 — 도움말 FAQ (요약)
 

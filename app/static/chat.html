@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>피크민 블룸 물어보세요!</title>
+<title>Pikmin Bloom 소식을 물어보세요!</title>
 <style>
   * { box-sizing: border-box; }
   button, textarea { font-family:inherit; }  /* 버튼·입력창도 같은 폰트 */
@@ -15,13 +15,14 @@
   button.new { flex:none; border:1px solid rgba(255,255,255,.7); background:transparent; color:#fff; border-radius:999px; padding:5px 11px; font-size:12px; cursor:pointer; }
   button.new:hover { background:rgba(255,255,255,.15); }
   /* 입력창 바로 위에 붙어 있는 '새 대화 시작하기' 버튼 (대화가 있을 때만 보임) */
-  .restartbar { display:flex; justify-content:center; padding:8px 10px 0; border-top:1px solid #e3e3e3; }
+  .restartbar { display:flex; justify-content:center; gap:8px; padding:8px 10px 0; border-top:1px solid #e3e3e3; }
   .restartbar[hidden] { display:none; }
   .restartbar + form { border-top:0; }
   .restart { border:1px dashed #2fae5f; background:#f4fbf6; color:#1f7a44;
              border-radius:999px; padding:7px 16px; font-size:13px; cursor:pointer; }
   .restart:hover { background:#e6f5eb; }
   #log { flex:1; overflow-y:auto; padding:16px; display:flex; flex-direction:column; gap:10px; }
+  .ans-img { display:block; max-width:100%; border-radius:10px; margin-top:8px; }
   .msg { max-width:82%; padding:10px 13px; border-radius:14px; line-height:1.55; white-space:pre-wrap; font-size:15px; }
   .me  { align-self:flex-end; background:#2fae5f; color:#fff; border-bottom-right-radius:4px; }
   .bot { align-self:flex-start; background:#f1f3f0; border-bottom-left-radius:4px; }
@@ -47,10 +48,10 @@
 </head>
 <body>
 <div class="wrap">
-  <header><div>피크민 블룸 물어보세요!<small id="sub">담당자가 확인한 뒤 답변을 드려요</small></div>
+  <header><div>Pikmin Bloom 소식을 물어보세요!<small id="sub">담당자가 확인한 뒤 답변을 드려요</small></div>
     <button type="button" class="new" id="newChat">새 대화</button></header>
   <div id="log"></div>
-  <div class="restartbar" id="restartbar" hidden><button type="button" class="restart" id="restart">↺ 새 대화 시작하기</button></div>
+  <div class="restartbar" id="restartbar" hidden><button type="button" class="restart" id="repick">☰ 카테고리 다시 고르기</button><button type="button" class="restart" id="restart">↺ 새 대화 시작하기</button></div>
   <form id="f">
     <textarea id="q" placeholder="먼저 위에서 문의 종류를 골라 주세요" disabled></textarea>
     <button class="send" id="send" disabled>보내기</button>
@@ -69,7 +70,8 @@ const shown = new Set();
 const WAIT = () => mode === "auto" ? "답변을 준비하고 있어요…" : "담당자가 확인 중이에요. 답변이 준비되면 여기에 표시돼요.";
 
 // 이스케이프한 뒤 https 링크만 <a>로 바꾼다
-const linkify = (s) => esc(s).replace(/https:\/\/[^\s<]+/g, u => `<a href="${u}" target="_blank" rel="noopener">${u}</a>`);
+// 주소에 쓰이는 영문·숫자·기호까지만 링크로 (괄호·한글·끝의 마침표는 제외)
+const linkify = (s) => esc(s).replace(/https:\/\/[A-Za-z0-9\-._~:\/?#@!$&*+,;=%]*[A-Za-z0-9\-_~\/#=%]/g, u => `<a href="${u}" target="_blank" rel="noopener">${u}</a>`);
 
 function catLabel(id) { return (cats.find(c => c.id === id) || {}).label || id; }
 
@@ -78,6 +80,11 @@ function josa(word) {
   const c = word.charCodeAt(word.length - 1);
   if (c < 0xac00 || c > 0xd7a3) return "을(를)";
   return (c - 0xac00) % 28 ? "을" : "를";
+}
+// 카테고리를 고를 때만 보여 주는 공지 썸네일
+function thumb(id) {
+  const c = cats.find(x => x.id === id);
+  return c && c.thumbnail ? `<img class="ans-img" src="${esc(c.thumbnail)}" alt="${esc(c.label)}" loading="lazy">` : "";
 }
 function noticeText(id) {
   const c = cats.find(x => x.id === id) || {label: id};
@@ -93,14 +100,15 @@ const picker = (text, k) => `
       `<button class="cat ${c.id === category ? "on" : ""}" data-id="${c.id}">${esc(c.label)}</button>`).join("")}</div></div>`;
 
 function render() {
-  const intro = picker("안녕하세요! 어떤 내용이 궁금하신가요?", "intro");
+  const intro = picker("안녕하세요! 어떤 내용이 궁금하신가요?\n이번달 업데이트 목록이에요!", "intro");
   const noticeAt = (n) => notices.filter(x => x.at === n)
     .map(x => x.picker ? picker(x.picker, `p${x.k}`)
-                       : `<div class="msg bot" data-k="n${x.k}">${esc(noticeText(x.category))}</div>`).join("");
+                       : `<div class="msg bot" data-k="n${x.k}">${esc(noticeText(x.category))}${thumb(x.category)}</div>`).join("");
   const convo = noticeAt(0) + items.map((i, idx) => `
     <div class="msg me" data-k="q${i.id}"><span class="tag">${esc(catLabel(i.category))}</span>${esc(i.question)}</div>
     ${i.answered
-      ? `<div class="msg bot" data-k="a${i.id}">${linkify(i.answer)}</div>`
+      ? `<div class="msg bot" data-k="a${i.id}">${linkify(i.answer)}${(i.images || []).map(m =>
+          `<img class="ans-img" src="${esc(m.url)}" alt="${esc(m.alt)}" loading="lazy">`).join("")}</div>`
       : `<div class="msg bot wait" data-k="w${i.id}">${WAIT()}</div>`}
     ${noticeAt(idx + 1)}`).join("");
   const log = $("#log");
@@ -158,12 +166,20 @@ function startNewChat() {
 }
 $("#newChat").onclick = startNewChat;
 $("#restart").onclick = startNewChat;
+// 대화는 이어 가면서 카테고리만 다시 고르기: 카테고리 버튼이 든 안내 말풍선을 대화 끝에 띄운다
+$("#repick").onclick = () => {
+  const last = notices[notices.length - 1];
+  if (!(last && last.picker && last.at === items.length))  // 방금 띄운 선택 말풍선이 있으면 또 띄우지 않는다
+    notices.push({at: items.length, picker: "궁금한 내용의 종류를 다시 골라 주세요.", k: notices.length});
+  render();
+  $("#log").scrollTop = $("#log").scrollHeight;
+};
 function alertMsg(t) { $("#log").insertAdjacentHTML("beforeend", `<div class="msg bot wait pop">${esc(t)}</div>`); }
 
 (async () => {
   cats = await (await fetch("/api/categories")).json();
   mode = (await (await fetch("/api/config")).json()).answer_mode;
-  if (mode === "auto") $("#sub").textContent = "궁금한 점을 물어보시면 바로 답변해 드려요";
+  if (mode === "auto") $("#sub").textContent = "피크민 공지사항을 기반으로 답변해드려요🌱";
   render(); await refresh();
   // 다시 들어왔는데 이전 대화가 있으면, 카테고리를 다시 고를 수 있게 맨 아래에 선택 말풍선을 한 번 더 보낸다
   if (items.length) {
