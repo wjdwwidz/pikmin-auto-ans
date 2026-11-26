@@ -25,6 +25,10 @@
   .me  { align-self:flex-end; background:#2fae5f; color:#fff; border-bottom-right-radius:4px; }
   .bot { align-self:flex-start; background:#f1f3f0; border-bottom-left-radius:4px; }
   .wait { color:#888; font-style:italic; }
+  /* 새로 나타난 말풍선만 아래에서 살짝 떠오르며 나타남 */
+  .msg.pop { animation: pop .32s ease-out both; }
+  @keyframes pop { from { opacity:0; transform:translateY(8px) scale(.98); } to { opacity:1; transform:none; } }
+  @media (prefers-reduced-motion: reduce) { .msg.pop { animation:none; } }
   .bot a { color:#1f7a44; word-break:break-all; }
   .tag { font-size:11px; opacity:.75; display:block; margin-bottom:3px; }
   .cats { display:flex; flex-direction:column; align-items:center; gap:8px; }
@@ -56,6 +60,8 @@ if (!sid) { sid = crypto.randomUUID(); localStorage.setItem("sid", sid); }
 let category = null, cats = [], items = [], mode = "review";
 // 카테고리를 누를 때마다 보여 주는 안내 메시지 (화면에만 표시, 저장하지 않음). at: 그때까지의 문의 수
 let notices = [];
+// 이미 화면에 그린 말풍선 (render가 전체를 다시 그려도 새 말풍선만 애니메이션)
+const shown = new Set();
 const WAIT = () => mode === "auto" ? "답변을 준비하고 있어요…" : "담당자가 확인 중이에요. 답변이 준비되면 여기에 표시돼요.";
 
 // 이스케이프한 뒤 https 링크만 <a>로 바꾼다
@@ -78,24 +84,27 @@ function noticeText(id) {
 
 function render() {
   const intro = `
-    <div class="msg bot">안녕하세요! 어떤 내용이 궁금하신가요?
+    <div class="msg bot" data-k="intro">안녕하세요! 어떤 내용이 궁금하신가요?
 <div class="cats" style="margin-top:8px">${cats.map(c =>
       `<button class="cat ${c.id === category ? "on" : ""}" data-id="${c.id}">${esc(c.label)}</button>`).join("")}</div></div>`;
   const noticeAt = (n) => notices.filter(x => x.at === n)
-    .map(x => `<div class="msg bot">${esc(noticeText(x.category))}</div>`).join("");
+    .map(x => `<div class="msg bot" data-k="n${x.k}">${esc(noticeText(x.category))}</div>`).join("");
   const convo = noticeAt(0) + items.map((i, idx) => `
-    <div class="msg me"><span class="tag">${esc(catLabel(i.category))}</span>${esc(i.question)}</div>
+    <div class="msg me" data-k="q${i.id}"><span class="tag">${esc(catLabel(i.category))}</span>${esc(i.question)}</div>
     ${i.answered
-      ? `<div class="msg bot">${linkify(i.answer)}</div>`
-      : `<div class="msg bot wait">${WAIT()}</div>`}
+      ? `<div class="msg bot" data-k="a${i.id}">${linkify(i.answer)}</div>`
+      : `<div class="msg bot wait" data-k="w${i.id}">${WAIT()}</div>`}
     ${noticeAt(idx + 1)}`).join("");
   const log = $("#log");
   const atBottom = log.scrollHeight - log.scrollTop - log.clientHeight < 40;
   log.innerHTML = intro + convo;
   $("#restartbar").hidden = !items.length;  // 대화가 있을 때만 입력창 위에 새 대화 버튼
+  log.querySelectorAll(".msg[data-k]").forEach(m => {
+    if (!shown.has(m.dataset.k)) { shown.add(m.dataset.k); m.classList.add("pop"); }
+  });
   document.querySelectorAll(".cat").forEach(b => b.onclick = () => {
     category = b.dataset.id;
-    notices.push({at: items.length, category});
+    notices.push({at: items.length, category, k: notices.length});
     $("#q").disabled = false; $("#send").disabled = false;
     $("#q").placeholder = `${catLabel(category)} 관련 문의를 입력해 주세요`;
     $("#q").focus(); render();
@@ -134,14 +143,14 @@ $("#q").addEventListener("keydown", (e) => {
 // 새 대화: 고객 ID를 새로 만들어 빈 대화로 시작한다. 이전 대화는 서버(관리자 화면)에 그대로 남는다.
 function startNewChat() {
   sid = crypto.randomUUID(); localStorage.setItem("sid", sid);
-  category = null; items = []; notices = [];
+  category = null; items = []; notices = []; shown.clear();
   $("#q").value = ""; $("#q").disabled = true; $("#send").disabled = true;
   $("#q").placeholder = "먼저 위에서 문의 종류를 골라 주세요";
   render();
 }
 $("#newChat").onclick = startNewChat;
 $("#restart").onclick = startNewChat;
-function alertMsg(t) { $("#log").insertAdjacentHTML("beforeend", `<div class="msg bot wait">${esc(t)}</div>`); }
+function alertMsg(t) { $("#log").insertAdjacentHTML("beforeend", `<div class="msg bot wait pop">${esc(t)}</div>`); }
 
 (async () => {
   cats = await (await fetch("/api/categories")).json();
