@@ -162,13 +162,19 @@ def by_session(session_id: str):
         return [_row(r) for r in rows]
 
 
-def history(session_id: str, before_id: int):
-    """같은 고객의 이전 대화 중 답변이 끝난 것만 (문의, 최종 답변)."""
+def history(session_id: str, before_id: int, category: str | None = None):
+    """같은 고객의 이전 대화 중 답변이 끝난 것만 (문의, 최종 답변).
+    category를 주면 마지막으로 카테고리를 바꾼 뒤의 같은 카테고리 대화만 (다른 주제 맥락이 섞이지 않게)."""
     with _conn() as con:
         rows = con.execute(
-            "SELECT question, final_answer FROM inquiries "
+            "SELECT question, final_answer, category FROM inquiries "
             "WHERE session_id=? AND id<? AND state='answered' ORDER BY id", (session_id, before_id)).fetchall()
-        return [(r["question"], r["final_answer"]) for r in rows]
+    if category is not None:
+        i = len(rows)
+        while i and rows[i - 1]["category"] == category:
+            i -= 1
+        rows = rows[i:]
+    return [(r["question"], r["final_answer"]) for r in rows]
 
 
 def all_for_admin():

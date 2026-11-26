@@ -37,7 +37,7 @@ def run_draft(inquiry_id: int):
     if not q:
         return
     try:
-        result = llm.draft_answer(q["category"], q["question"], db.history(q["session_id"], inquiry_id))
+        result = llm.draft_answer(q["category"], q["question"], db.history(q["session_id"], inquiry_id, q["category"]))
         db.set_draft(inquiry_id, result)
     except llm.DraftError as e:
         db.set_failed(inquiry_id, str(e)); result = None
