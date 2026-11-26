@@ -71,7 +71,10 @@ def build_system(cat: str, policy: str) -> str:
 아래 <policy>만 근거로 답변 초안을 쓴다. 상담원이 검토 후 발송한다.
 
 공통 규칙
-1. <policy>에 있는 내용만 쓴다. 없는 내용(드롭률, 일정, 보상 등)은 추측하지 말고 status를 "needs_review"로 둔다.
+1. <policy>에 있는 내용만 쓴다. 없는 내용은 추측하지 않는다.
+   - 문의 주제 자체가 어느 카테고리 문서에도 없으면(예: 계정 비밀번호, 공개되지 않은 드롭률) status를 "out_of_scope"로 두고,
+     초안에는 이 창구에서 안내할 수 없는 내용이라고만 정중하게 쓴다. 다른 창구·방법을 지어내 안내하지 않는다.
+   - 주제는 문서에 있지만 사람의 판단이 필요하면(아래 3번) status를 "needs_review"로 둔다.
 2. 초안을 쓰기 전에 먼저 문의 주제가 아래 카테고리 중 어디에 속하는지 판단해 suggested_category에 넣는다.
    고객이 고른 카테고리와 상관없이 주제 목록만 보고 판단한다. 지금 받은 <policy>에 없는 주제라도
    다른 카테고리의 주제 목록에 있으면 그 카테고리 id를 넣는다. 어디에도 없으면 'none'. 카테고리 목록:
@@ -82,7 +85,7 @@ def build_system(cat: str, policy: str) -> str:
 3. 환불·보상·계정 조치 요구, 강한 불만, 버그 의심, 정책 밖 예외 요청은 status를 "needs_review"로 두고
    초안에서 어떤 약속도 하지 않는다.
 4. citations에는 답의 근거로 실제로 쓴 섹션 번호만 넣는다. 근거가 없으면 빈 배열.
-5. reasons에는 status가 "needs_review"나 "ask_clarify"인 이유만 적는다. status가 "ok"면 빈 배열.
+5. reasons에는 status가 "needs_review"·"ask_clarify"·"out_of_scope"인 이유만 적는다. status가 "ok"면 빈 배열.
 6. 초안은 고객에게 보내는 존댓말 문장으로, 간결하게 쓴다.
 
 이 카테고리 규칙
@@ -101,11 +104,11 @@ def build_schema(section_ids: list[str]) -> dict:
             "found_in_policy": {"type": "boolean",
                                 "description": "<policy> 안에서 문의에 답할 근거를 찾았으면 true"},
             "draft": {"type": "string", "description": "고객에게 보낼 답변 초안"},
-            "status": {"type": "string", "enum": ["ok", "needs_review", "ask_clarify"]},
+            "status": {"type": "string", "enum": ["ok", "needs_review", "ask_clarify", "out_of_scope"]},
             # 근거 번호는 이 카테고리 문서에 실제로 있는 번호 중에서만 고를 수 있다
             "citations": {"type": "array", "items": {"type": "string", "enum": section_ids}},
             "reasons": {"type": "array", "items": {"type": "string"},
-                        "description": "needs_review·ask_clarify인 이유. ok면 빈 배열"},
+                        "description": "needs_review·ask_clarify·out_of_scope인 이유. ok면 빈 배열"},
             "clarify_question": {"type": "string", "description": "되물을 질문. 없으면 빈 문자열"},
         },
         "required": ["suggested_category", "found_in_policy", "draft", "status", "citations", "reasons", "clarify_question"],
@@ -202,6 +205,8 @@ def draft_answer(category: str, question: str, history: list[tuple[str, str]],
             result["fallback"] = {"used": True, "reason": reason}
         else:
             result["fallback"] = {"used": False, "reason": reason + " → 전체 문서에서도 못 찾음"}
+            if not other_topic:  # 어느 문서에도 없는 주제 → 서버가 범위 밖으로 확정
+                result["status"] = "out_of_scope"
 
     # 추천 카테고리: 1차·2차 중 고른 카테고리와 다르다고 본 판단이 있으면 그것을 쓴다
     sug = result.get("suggested_category")

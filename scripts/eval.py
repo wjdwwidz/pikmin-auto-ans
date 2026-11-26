@@ -29,7 +29,7 @@ CAT = {"동굴": "cave-update", "연동": "pikmin4-link"}
 EXPECTED_STATUS = {
     "일반": {"ok"},
     "구분": {"ok", "ask_clarify"},
-    "모름": {"needs_review"},
+    "모름": {"out_of_scope", "needs_review"},
     "주의": {"needs_review"},
     "구분+모름": {"needs_review", "ask_clarify"},
 }
