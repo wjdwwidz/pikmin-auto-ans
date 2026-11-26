@@ -13,6 +13,9 @@ load_dotenv(ROOT / ".env")
 
 MODEL = os.environ.get("OPENAI_MODEL", "")
 SOURCES = json.loads((ROOT / "data" / "sources.json").read_text(encoding="utf-8"))
+NEWS_URL = "https://pikminbloom.com/ko/news"
+# 출처 질문 판별: 모델 판단이 흔들려서, 이런 단어가 있으면 서버가 출처 질문으로 본다
+SOURCE_RE = r"주소|링크|url|원문|출처|홈페이지|사이트"
 
 CATEGORIES = {
     "cave-update": {
@@ -97,6 +100,8 @@ def build_system(cat: str, policy: str) -> str:
    순서나 여러 항목을 나열할 때는 한 줄에 하나씩 "- "로 시작한다. 마크다운 기호(#, **, 표)는 쓰지 않는다.
 7. 문의에 붙은 <today>(한국 시간 오늘 날짜)와 비교해 시제를 정한다. 아직 오지 않은 일정은
    "~에 오픈될 예정입니다"처럼 예정으로, 지난 일정은 "~에 오픈되었습니다"처럼 쓴다. 날짜가 오늘이면 시각까지 비교한다.
+8. 고객이 답변의 원문·공지·출처·링크·주소를 물으면 asks_source를 true로 둔다. 출처 안내 문장과 주소는
+   시스템이 붙이므로 초안에는 주소를 쓰지 않는다(필요하면 짧은 인사만). 그 밖에는 asks_source를 false로 둔다.
 
 이 카테고리 규칙
 {c["rules"]}
@@ -120,8 +125,10 @@ def build_schema(section_ids: list[str]) -> dict:
             "reasons": {"type": "array", "items": {"type": "string"},
                         "description": "needs_review·ask_clarify·out_of_scope인 이유. ok면 빈 배열"},
             "clarify_question": {"type": "string", "description": "되물을 질문. 없으면 빈 문자열"},
+            "asks_source": {"type": "boolean",
+                            "description": "고객이 공지·원문·출처의 주소나 링크를 달라고 했으면 true (예: '공지 주소 줘', '원문 링크', '어디서 보고 알려줘')"},
         },
-        "required": ["suggested_category", "found_in_policy", "draft", "status", "citations", "reasons", "clarify_question"],
+        "required": ["suggested_category", "found_in_policy", "draft", "status", "citations", "reasons", "clarify_question", "asks_source"],
         "additionalProperties": False,
     }
 
@@ -144,6 +151,19 @@ LOADED[ALL] = {"system": build_system(ALL, "\n\n".join(_all_docs)), "titles": _a
                "interp": _all_interp, "schema": build_schema(sorted(_all_titles))}
 
 INTERP_NOTE = "원문 해석에 근거"
+
+
+def page_urls(cat: str) -> list[str]:
+    """카테고리 문서 머리말의 원문 url 목록 (출처를 물으면 서버가 이 주소를 붙인다)."""
+    out = []
+    for f in sorted((ROOT / "data" / "policy" / cat).glob("*.md")):
+        m = re.search(r"^url: (https://\S+)", f.read_text(encoding="utf-8"), flags=re.M)
+        if m and m.group(1) not in out:
+            out.append(m.group(1))
+    return out
+
+
+PAGES = {_cat: page_urls(_cat) for _cat in CATEGORIES}
 
 
 def category_guide(cat: str) -> str:
@@ -221,6 +241,12 @@ def draft_answer(category: str, question: str, history: list[tuple[str, str]],
     result, usage = _call(ctx, messages, model, effort)
     usages = [usage]
     first_sug = result.get("suggested_category")
+    # 출처(원문 주소) 질문은 내용 질문이 아니므로 다른 카테고리로 넘기거나 전체 문서를 다시 찾지 않는다
+    asks_source = bool(result.get("asks_source") or re.search(SOURCE_RE, question, flags=re.I))
+    result["asks_source"] = asks_source
+    if asks_source:
+        result["suggested_category"] = first_sug = category
+        result["found_in_policy"] = True
 
     # 2차: 다른 카테고리 주제이거나, 고른 문서에서 답을 못 찾았으면 전체 문서로 다시 찾기
     result["fallback"] = None
@@ -253,6 +279,13 @@ def draft_answer(category: str, question: str, history: list[tuple[str, str]],
         g = CATEGORIES[sug]["guide"]
         result["redirect"] = {"from": category, "to": sug, "label": CATEGORIES[sug]["label"], **g}
         result["draft"] = (result["draft"].rstrip() + "\n\n" + category_guide(sug))
+
+    # 출처를 물으면 안내 문장과 이 카테고리 문서의 원문 주소를 서버가 붙인다 (모델이 주소를 쓰지 않게)
+    if asks_source:
+        result["citations"] = []
+        urls = PAGES.get(category) or [u for v in PAGES.values() for u in v]
+        result["draft"] = (f"이 챗봇은 Pikmin Bloom 공식 공지({NEWS_URL})와 도움말을 바탕으로 답변해요.\n"
+                           "이 카테고리의 원문은 아래에서 확인하실 수 있어요.\n" + "\n".join(urls))
 
     # '원문 해석' 표시는 모델이 아니라 서버가 판정한다:
     # 인용한 섹션 중 [해석] 표시가 있는 섹션이 있을 때만 붙인다.
