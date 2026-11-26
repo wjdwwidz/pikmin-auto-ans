@@ -77,6 +77,7 @@ def build_system(cat: str, policy: str) -> str:
    - 주제는 문서에 있지만 사람의 판단이 필요하면(아래 3번) status를 "needs_review"로 둔다.
    - 문의가 단어나 짧은 구뿐이면(예: "동굴업뎃", "비밀동굴?") 특정 질문(일정, 조건 등)으로 좁혀 해석하지 않는다.
      그 주제가 무엇인지 개요를 먼저 설명하고 핵심 정보(일정·조건 등) 2~3가지를 덧붙인 뒤,
+     (업데이트·신규 기능이면 오픈 일정을 핵심 정보에 꼭 포함한다)
      더 궁금한 점이 있으면 물어봐 달라고 마무리한다. 이 경우 status는 "ok"로 둔다.
      이전 대화에 같은 문의와 다른 형태의 답이 있어도 그 답을 따라 쓰지 말고 이 규칙대로 답한다.
 2. 초안을 쓰기 전에 먼저 문의 주제가 아래 카테고리 중 어디에 속하는지 판단해 suggested_category에 넣는다.
@@ -187,6 +188,8 @@ def draft_answer(category: str, question: str, history: list[tuple[str, str]],
     if not model:
         raise DraftError(".env에 OPENAI_MODEL을 설정하세요.")
     messages = []
+    # 같은 문의를 다시 보냈다면 이전 답이 원하던 답이 아니었을 수 있으므로, 그 이전 답을 따라 하지 않게 뺀다
+    history = [(q, a) for q, a in history if q.strip() != question.strip()]
     for q, a in history[-5:]:
         messages += [{"role": "user", "content": f"<inquiry>\n{q}\n</inquiry>"},
                      {"role": "assistant", "content": a}]
