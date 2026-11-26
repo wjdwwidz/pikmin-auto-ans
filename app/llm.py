@@ -178,6 +178,17 @@ def _call(ctx: dict, messages: list, model: str, effort: str | None = None):
         raise DraftError("응답 형식을 해석하지 못했습니다.")
 
 
+def paragraphize(text: str, per: int = 2) -> str:
+    """줄바꿈이 하나도 없는 3문장 이상 답변을 per문장씩 문단으로 나눈다. 이미 줄을 나눴으면 그대로 둔다."""
+    text = text.strip()
+    if "\n" in text:
+        return text
+    sentences = re.split(r"(?<=[.!?])\s+", text)
+    if len(sentences) < 3:
+        return text
+    return "\n\n".join(" ".join(sentences[i:i + per]) for i in range(0, len(sentences), per))
+
+
 def draft_answer(category: str, question: str, history: list[tuple[str, str]],
                  model: str | None = None, effort: str | None = None) -> dict:
     """history: 같은 고객의 이전 (문의, 최종 답변) 목록. 대화 맥락으로만 쓴다."""
@@ -216,6 +227,9 @@ def draft_answer(category: str, question: str, history: list[tuple[str, str]],
     if not (sug in CATEGORIES and sug != category) and other_topic:
         sug = first_sug
     result["suggested_category"] = sug
+
+    # 모델이 문단을 나누지 않고 한 덩어리로 쓴 경우, 서버가 2문장씩 문단으로 나눈다.
+    result["draft"] = paragraphize(result["draft"])
 
     # 다른 카테고리가 맞다고 판단하면, 그 카테고리의 공식 안내 페이지 링크를 서버가 초안에 붙인다.
     # (URL을 모델이 쓰지 않게 해서 존재하지 않는 주소를 막는다)
