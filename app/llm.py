@@ -32,15 +32,23 @@ CATEGORIES = {
 }
 
 
+SECTION_RE = r"^#{2,3} ((?:S|Q|P|PQ)-\d{2}) (.+)$"  # "## S-05 제목" / "### Q-16 제목" / "## P-03" / "### PQ-01"
+
+
 def load_category(cat: str):
+    """카테고리 문서 전체, {섹션 번호: 제목}, [해석] 표시가 있는 섹션 번호 집합."""
     files = sorted((ROOT / "data" / "policy" / cat).glob("*.md"))
-    docs, titles = [], {}
+    docs, titles, interp = [], {}, set()
     for f in files:
         text = f.read_text(encoding="utf-8")
         docs.append(f'<page file="{f.name}">\n{text}\n</page>')
-        # "## S-05 제목" / "### Q-16 제목" / "## P-03 제목" / "### PQ-01 제목"
-        titles.update(re.findall(r"^#{2,3} ((?:S|Q|P|PQ)-\d{2}) (.+)$", text, flags=re.M))
-    return "\n\n".join(docs), titles
+        titles.update(re.findall(SECTION_RE, text, flags=re.M))
+        parts = re.split(r"^#{2,3} ((?:S|Q|P|PQ)-\d{2}) ", text, flags=re.M)
+        for sec_id, body in zip(parts[1::2], parts[2::2]):
+            body = re.split(r"^# ", body, flags=re.M)[0]  # 다음 큰 제목(# ...) 전까지만
+            if "[해석]" in body:
+                interp.add(sec_id)
+    return "\n\n".join(docs), titles, interp
 
 
 def build_system(cat: str, policy: str) -> str:
@@ -53,10 +61,10 @@ def build_system(cat: str, policy: str) -> str:
 1. <policy>에 있는 내용만 쓴다. 없는 내용(드롭률, 일정, 보상 등)은 추측하지 말고 status를 "needs_review"로 둔다.
 2. 문의가 이 카테고리와 맞지 않아 보이면 답을 지어내지 말고 status를 "needs_review"로 두고,
    reasons에 "카테고리 확인 필요"와 어울리는 카테고리를 적는다.
-3. [해석] 표시 내용에 근거한 답이면 reasons에 "원문 해석에 근거"라고 적는다.
-4. 환불·보상·계정 조치 요구, 강한 불만, 버그 의심, 정책 밖 예외 요청은 status를 "needs_review"로 두고
+3. 환불·보상·계정 조치 요구, 강한 불만, 버그 의심, 정책 밖 예외 요청은 status를 "needs_review"로 두고
    초안에서 어떤 약속도 하지 않는다.
-5. citations에는 실제로 근거로 쓴 섹션 번호(S-xx, Q-xx, P-xx, PQ-xx)만 넣는다.
+4. citations에는 답의 근거로 실제로 쓴 섹션 번호만 넣는다. 근거가 없으면 빈 배열.
+5. reasons에는 status가 "needs_review"나 "ask_clarify"인 이유만 적는다. status가 "ok"면 빈 배열.
 6. 초안은 고객에게 보내는 존댓말 문장으로, 간결하게 쓴다.
 
 이 카테고리 규칙
@@ -67,25 +75,31 @@ def build_system(cat: str, policy: str) -> str:
 </policy>"""
 
 
-# 카테고리별 시스템 프롬프트를 미리 만들어 둔다 (같은 앞부분 → 캐시 재사용)
+def build_schema(section_ids: list[str]) -> dict:
+    return {
+        "type": "object",
+        "properties": {
+            "draft": {"type": "string", "description": "고객에게 보낼 답변 초안"},
+            "status": {"type": "string", "enum": ["ok", "needs_review", "ask_clarify"]},
+            # 근거 번호는 이 카테고리 문서에 실제로 있는 번호 중에서만 고를 수 있다
+            "citations": {"type": "array", "items": {"type": "string", "enum": section_ids}},
+            "reasons": {"type": "array", "items": {"type": "string"},
+                        "description": "needs_review·ask_clarify인 이유. ok면 빈 배열"},
+            "clarify_question": {"type": "string", "description": "되물을 질문. 없으면 빈 문자열"},
+        },
+        "required": ["draft", "status", "citations", "reasons", "clarify_question"],
+        "additionalProperties": False,
+    }
+
+
+# 카테고리별 시스템 프롬프트·스키마를 미리 만들어 둔다 (같은 앞부분 → 캐시 재사용)
 LOADED = {}
 for _cat in CATEGORIES:
-    _policy, _titles = load_category(_cat)
-    LOADED[_cat] = {"system": build_system(_cat, _policy), "titles": _titles}
+    _policy, _titles, _interp = load_category(_cat)
+    LOADED[_cat] = {"system": build_system(_cat, _policy), "titles": _titles, "interp": _interp,
+                    "schema": build_schema(sorted(_titles))}
 
-SCHEMA = {
-    "type": "object",
-    "properties": {
-        "draft": {"type": "string", "description": "고객에게 보낼 답변 초안"},
-        "status": {"type": "string", "enum": ["ok", "needs_review", "ask_clarify"]},
-        "citations": {"type": "array", "items": {"type": "string"}},
-        "reasons": {"type": "array", "items": {"type": "string"},
-                    "description": "확인 필요·되묻기 이유. ok면 빈 배열"},
-        "clarify_question": {"type": "string", "description": "되물을 질문. 없으면 빈 문자열"},
-    },
-    "required": ["draft", "status", "citations", "reasons", "clarify_question"],
-    "additionalProperties": False,
-}
+INTERP_NOTE = "원문 해석에 근거"
 
 client = openai.OpenAI()  # OPENAI_API_KEY를 .env에서 읽음
 
@@ -111,7 +125,7 @@ def draft_answer(category: str, question: str, history: list[tuple[str, str]],
             model=model,
             messages=messages,
             response_format={"type": "json_schema",
-                             "json_schema": {"name": "cs_draft", "strict": True, "schema": SCHEMA}},
+                             "json_schema": {"name": "cs_draft", "strict": True, "schema": ctx["schema"]}},
         )
     except openai.AuthenticationError:
         raise DraftError("API 인증 실패: .env의 OPENAI_API_KEY를 확인하세요.")
@@ -130,7 +144,14 @@ def draft_answer(category: str, question: str, history: list[tuple[str, str]],
     except json.JSONDecodeError:
         raise DraftError("응답 형식을 해석하지 못했습니다.")
 
-    # 존재하지 않는 근거 번호는 따로 표시 (환각 근거 탐지)
+    # '원문 해석' 표시는 모델이 아니라 서버가 판정한다:
+    # 인용한 섹션 중 [해석] 표시가 있는 섹션이 있을 때만 붙인다.
+    result["reasons"] = [x for x in result["reasons"] if "해석" not in x]
+    result["interpretation"] = [c for c in result["citations"] if c in ctx["interp"]]
+    if result["interpretation"]:
+        result["reasons"].append(f"{INTERP_NOTE} ({', '.join(result['interpretation'])})")
+
+    # enum으로 막았지만, 혹시 모를 형식 오류에 대비해 근거 번호 실재 여부를 표시
     result["sources"] = [
         {"id": c, "title": ctx["titles"].get(c, ""), "url": SOURCES.get(c, ""),
          "valid": c in ctx["titles"]}
