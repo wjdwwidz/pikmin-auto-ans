@@ -150,10 +150,11 @@ class DraftError(Exception):
     """초안 생성 실패 (관리자 화면에 사유 표시)."""
 
 
-def _call(ctx: dict, messages: list, model: str):
+def _call(ctx: dict, messages: list, model: str, effort: str | None = None):
+    extra = {"reasoning_effort": effort} if effort else {}  # 추론 모델(gpt-5 계열)만
     try:
         resp = client.chat.completions.create(
-            model=model,
+            model=model, **extra,
             messages=[{"role": "system", "content": ctx["system"]}, *messages],
             response_format={"type": "json_schema",
                              "json_schema": {"name": "cs_draft", "strict": True, "schema": ctx["schema"]}},
@@ -176,7 +177,7 @@ def _call(ctx: dict, messages: list, model: str):
 
 
 def draft_answer(category: str, question: str, history: list[tuple[str, str]],
-                 model: str | None = None) -> dict:
+                 model: str | None = None, effort: str | None = None) -> dict:
     """history: 같은 고객의 이전 (문의, 최종 답변) 목록. 대화 맥락으로만 쓴다."""
     model = model or MODEL
     if not model:
@@ -189,7 +190,7 @@ def draft_answer(category: str, question: str, history: list[tuple[str, str]],
 
     # 1차: 고객이 고른 카테고리 문서만
     ctx = LOADED[category]
-    result, usage = _call(ctx, messages, model)
+    result, usage = _call(ctx, messages, model, effort)
     usages = [usage]
     first_sug = result.get("suggested_category")
 
@@ -197,7 +198,7 @@ def draft_answer(category: str, question: str, history: list[tuple[str, str]],
     result["fallback"] = None
     other_topic = first_sug in CATEGORIES and first_sug != category
     if other_topic or not result.get("found_in_policy", True):
-        second, usage2 = _call(LOADED[ALL], messages, model)
+        second, usage2 = _call(LOADED[ALL], messages, model, effort)
         usages.append(usage2)
         reason = "다른 카테고리 주제" if other_topic else "고른 카테고리 문서에 답 없음"
         if second.get("found_in_policy"):
