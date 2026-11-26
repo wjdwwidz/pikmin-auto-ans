@@ -21,6 +21,7 @@ SOURCE_RE = r"주소|링크|url|원문|출처|홈페이지|사이트"
 CATEGORIES = {
     "cave-update": {
         "label": "동굴 업데이트",
+        "thumbnail": "https://lh3.googleusercontent.com/tWWfDmQwZIkMDbd1C55n5hSGdiFpCQOBu9oS7J0ZmwimkI5-IF5X1eLzIyxGbUwMTMJlYVaPhUinIn7PRXCY7C51S3Fe4g8JWcpd3VQWZRUa=w800-e365",  # 공지 썸네일: 카테고리를 고를 때만 표시
         "scope": "신규 기능 '비밀 동굴'의 이용 방법·규칙, 출시 기념 모종 보너스 이벤트",
         "topics": "오픈 일정, 해금 조건, 동굴 지도 획득·보관·소멸, 동굴 드론, 피크민 파견, 탐험·이동 시간, 원주생물 전투·호루라기, "
                   "평가·보물·보물 도감, 탐험 종료, 전투 후 피크민 휴식(24시간)·밀접도, 알림, "
@@ -45,6 +46,7 @@ CATEGORIES = {
     },
     "holiday-event": {
         "label": "홀리데이 이벤트",
+        "thumbnail": "https://lh3.googleusercontent.com/gSUglfgOMqw8FW08AqPS-ozCcqIQCQifRir43-xaoEjfY1rFuicjHlXrJvS1Ip5TkQxVnY5wFFZVT9tkFi2eXkIKtu8XCiU4cJA7sBQ5BA=w800-e365",
         "scope": "2026년 12월 홀리데이 이벤트(핸드벨 데코피크민) 일정·보상",
         "topics": "이벤트 기간, 도전 임무·핸드벨 데코피크민 모종, 프리미엄 이벤트 패스, 얼리 버드 보너스, 스노 글로브 임무·Mii 코스튬, "
                   "2025 장식·방울 장식 데코피크민, 특이 버섯·미스터리 상자·버섯 배틀 메가폰, 숍 아이템, 스페셜 임무 티켓, 친구 초대 모종",
@@ -56,6 +58,11 @@ CATEGORIES = {
 }
 
 
+IMAGE_RE = r"^!\[([^\]]*)\]\((https://[^)\s]+)\)[ \t]*\n?"  # 문서 속 이미지 줄: ![설명](https://...)
+# {섹션 번호: [{"alt", "url"}]} — 답변 근거 섹션의 본문 이미지(정보성)를 채팅 화면에 붙일 때 쓴다.
+# 공지 썸네일은 여기 넣지 않고 CATEGORIES의 "thumbnail"로 둔다 (카테고리를 고를 때만 표시).
+IMAGES = {}
+
 SECTION_RE = r"^#{2,3} ([A-Z]{1,2}-\d{2}) (.+)$"  # "## S-05 제목" / "### Q-16 제목" / "## P-03" / "### PQ-01" / "## H-00" (영문 대문자 1~2자 + 두 자리)
 
 
@@ -65,13 +72,16 @@ def load_category(cat: str):
     docs, titles, interp = [], {}, set()
     for f in files:
         text = f.read_text(encoding="utf-8")
-        docs.append(f'<page file="{f.name}">\n{text}\n</page>')
+        docs.append(f'<page file="{f.name}">\n{re.sub(IMAGE_RE, "", text, flags=re.M)}\n</page>')  # 이미지 주소는 AI에게 보내지 않는다
         titles.update(re.findall(SECTION_RE, text, flags=re.M))
         parts = re.split(r"^#{2,3} ([A-Z]{1,2}-\d{2}) ", text, flags=re.M)
         for sec_id, body in zip(parts[1::2], parts[2::2]):
             body = re.split(r"^# ", body, flags=re.M)[0]  # 다음 큰 제목(# ...) 전까지만
             if "[해석]" in body:
                 interp.add(sec_id)
+            imgs = [{"alt": a, "url": u} for a, u in re.findall(IMAGE_RE, body, flags=re.M)]
+            if imgs:
+                IMAGES[sec_id] = imgs
     return "\n\n".join(docs), titles, interp
 
 

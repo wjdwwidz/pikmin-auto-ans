@@ -22,6 +22,7 @@
              border-radius:999px; padding:7px 16px; font-size:13px; cursor:pointer; }
   .restart:hover { background:#e6f5eb; }
   #log { flex:1; overflow-y:auto; padding:16px; display:flex; flex-direction:column; gap:10px; }
+  .ans-img { display:block; max-width:100%; border-radius:10px; margin-top:8px; }
   .msg { max-width:82%; padding:10px 13px; border-radius:14px; line-height:1.55; white-space:pre-wrap; font-size:15px; }
   .me  { align-self:flex-end; background:#2fae5f; color:#fff; border-bottom-right-radius:4px; }
   .bot { align-self:flex-start; background:#f1f3f0; border-bottom-left-radius:4px; }
@@ -80,6 +81,11 @@ function josa(word) {
   if (c < 0xac00 || c > 0xd7a3) return "을(를)";
   return (c - 0xac00) % 28 ? "을" : "를";
 }
+// 카테고리를 고를 때만 보여 주는 공지 썸네일
+function thumb(id) {
+  const c = cats.find(x => x.id === id);
+  return c && c.thumbnail ? `<img class="ans-img" src="${esc(c.thumbnail)}" alt="${esc(c.label)}" loading="lazy">` : "";
+}
 function noticeText(id) {
   const c = cats.find(x => x.id === id) || {label: id};
   const label = c.label;
@@ -97,11 +103,12 @@ function render() {
   const intro = picker("안녕하세요! 어떤 내용이 궁금하신가요?\n이번달 업데이트 목록이에요!", "intro");
   const noticeAt = (n) => notices.filter(x => x.at === n)
     .map(x => x.picker ? picker(x.picker, `p${x.k}`)
-                       : `<div class="msg bot" data-k="n${x.k}">${esc(noticeText(x.category))}</div>`).join("");
+                       : `<div class="msg bot" data-k="n${x.k}">${esc(noticeText(x.category))}${thumb(x.category)}</div>`).join("");
   const convo = noticeAt(0) + items.map((i, idx) => `
     <div class="msg me" data-k="q${i.id}"><span class="tag">${esc(catLabel(i.category))}</span>${esc(i.question)}</div>
     ${i.answered
-      ? `<div class="msg bot" data-k="a${i.id}">${linkify(i.answer)}</div>`
+      ? `<div class="msg bot" data-k="a${i.id}">${linkify(i.answer)}${(i.images || []).map(m =>
+          `<img class="ans-img" src="${esc(m.url)}" alt="${esc(m.alt)}" loading="lazy">`).join("")}</div>`
       : `<div class="msg bot wait" data-k="w${i.id}">${WAIT()}</div>`}
     ${noticeAt(idx + 1)}`).join("");
   const log = $("#log");
