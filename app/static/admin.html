@@ -18,7 +18,7 @@
   .item .q { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; margin-top:3px; }
   .pill { display:inline-block; font-size:11px; padding:2px 8px; border-radius:999px; color:#fff; margin-right:4px; }
   .st-drafting{background:#999} .st-review{background:#d35400} .st-failed{background:#c0392b} .st-answered{background:#7f8c8d}
-  .ok{background:var(--ok)} .needs_review{background:var(--warn)} .ask_clarify{background:var(--ask)}
+  .ok{background:var(--ok)} .needs_review{background:var(--warn)} .ask_clarify{background:var(--ask)} .out_of_scope{background:#6c5ce7}
   .card { background:#fff; border:1px solid var(--line); border-radius:10px; padding:16px; }
   .label { font-size:12px; color:#666; margin:14px 0 4px; }
   .question { white-space:pre-wrap; background:#f3f3f3; border-radius:8px; padding:10px; }
@@ -47,7 +47,7 @@
 
 <main id="app" hidden>
   <h1>문의 검토</h1>
-  <div class="sub">AI 초안을 확인·수정한 뒤 승인하면 고객에게 전송됩니다. 승인 전에는 고객에게 아무것도 보이지 않습니다.</div>
+  <div class="sub" id="modeinfo">AI 초안을 확인·수정한 뒤 승인하면 고객에게 전송됩니다. 승인 전에는 고객에게 아무것도 보이지 않습니다.</div>
   <div class="grid">
     <div>
       <div class="filter">
@@ -63,7 +63,7 @@
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const STATE = { drafting:"AI 작성 중", review:"검토 대기", failed:"초안 실패", answered:"전송 완료" };
-const AI = { ok:"AI: 바로 사용 가능", needs_review:"AI: 확인 필요", ask_clarify:"AI: 되묻기 권장" };
+const AI = { ok:"AI: 바로 사용 가능", needs_review:"AI: 확인 필요", ask_clarify:"AI: 되묻기 권장", out_of_scope:"AI: 범위 밖" };
 let items = [], selected = null, filter = "open", cats = {}, dirty = false;
 
 async function api(path, opts = {}) {
@@ -97,7 +97,7 @@ function renderList() {
   const shown = items.filter(i => filter === "all" || i.state !== "answered");
   $("#list").innerHTML = shown.length ? shown.map(i => `
     <div class="item ${i.id === selected ? "sel" : ""}" data-id="${i.id}">
-      <span class="pill st-${i.state}">${STATE[i.state]}</span>
+      <span class="pill st-${i.state}">${STATE[i.state]}${i.answered_by === "ai" ? " (AI)" : ""}</span>
       ${i.ai_result ? `<span class="pill ${i.ai_result.status}">${AI[i.ai_result.status]}</span>` : ""}
       <div class="q">#${i.id} [${esc(cats[i.category] || i.category)}] ${esc(i.question)}</div>
     </div>`).join("") : `<div class="empty">문의가 없습니다.</div>`;
@@ -126,19 +126,21 @@ function renderDetail() {
     <div class="label">고객 문의 #${i.id} · ${esc(cats[i.category] || i.category)} · ${esc(i.created_at)}</div>
     <div class="question">${esc(i.question)}</div>
     ${i.state === "drafting" ? `<div class="label">AI가 초안을 작성 중이에요…</div>` : ""}
-    ${i.state === "failed" ? `<div class="label bad">초안 생성 실패: ${esc(i.ai_error)}</div>` : ""}
+    ${i.ai_error ? `<div class="label bad">초안 생성 실패: ${esc(i.ai_error)}</div>` : ""}
     ${r && r.clarify_question ? `<div class="label">AI가 제안한 되물을 질문</div><div>${esc(r.clarify_question)}</div>` : ""}
     ${r && r.reasons.length ? `<div class="label">AI가 표시한 확인 이유</div><ul>${r.reasons.map(x => `<li>${esc(x)}</li>`).join("")}</ul>` : ""}
     ${warn}
+    ${r && r.fallback ? `<div class="label">${r.fallback.used ? "다른 카테고리 문서까지 찾아서 답함" : "다른 카테고리 문서까지 찾아봤지만 답 없음"} (${esc(r.fallback.reason)})</div>` : ""}
+    ${r && r.redirect ? `<div class="label bad">카테고리 불일치: 고객 선택 '${esc(cats[r.redirect.from] || r.redirect.from)}' → AI 추천 '${esc(r.redirect.label)}' (초안 끝에 안내 링크 자동 추가됨)</div>` : ""}
     ${r ? `<div class="label">근거</div>${sources}` : ""}
     <div class="label">${answered ? "고객에게 전송한 답변" : "고객에게 보낼 답변 (수정 가능)"}</div>
     <textarea id="ans" ${answered ? "readonly" : ""}>${esc(answered ? i.final_answer : (r ? r.draft : ""))}</textarea>
-    ${answered ? `<div class="meta">전송: ${esc(i.answered_at)}</div>` : `
+    ${answered ? `<div class="meta">전송: ${esc(i.answered_at)} · ${i.answered_by === "ai" ? "AI 자동 전송" : "관리자 승인"}</div>` : `
     <div class="btns">
       <button id="approve">승인하고 전송</button>
       <button class="sec" id="regen" ${i.state === "drafting" ? "disabled" : ""}>AI 초안 다시 만들기</button>
     </div><div id="derr" class="err"></div>`}
-    ${r ? `<div class="meta">${esc(r.model)} · 토큰 입력 ${r.usage.input} (캐시 ${r.usage.cache_read}) · 출력 ${r.usage.output}</div>` : ""}`;
+    ${r ? `<div class="meta">${esc(r.model)} · 호출 ${r.usage.calls || 1}회 · 토큰 입력 ${r.usage.input} (캐시 ${r.usage.cache_read}) · 출력 ${r.usage.output}</div>` : ""}`;
   if (answered) return;
   $("#ans").oninput = () => { dirty = true; };
   $("#approve").onclick = async () => {
@@ -158,6 +160,11 @@ function renderDetail() {
 
 (async () => {
   for (const c of await (await fetch("/api/categories")).json()) cats[c.id] = c.label;
+  const mode = (await (await fetch("/api/config")).json()).answer_mode;
+  if (mode === "auto") {
+    $("#modeinfo").innerHTML = "<b>자동 응답 모드(auto)</b>: AI 답변이 바로 고객에게 전송됩니다. 이 화면은 기록 조회용입니다. AI 초안 생성이 실패하면 안내 문구가 자동 전송되고 사유가 기록에 남습니다.";
+    filter = "all";
+  }
   await load();
   setInterval(load, 4000);
 })();
