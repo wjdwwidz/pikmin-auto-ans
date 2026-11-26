@@ -130,6 +130,7 @@ function renderDetail() {
     ${r && r.clarify_question ? `<div class="label">AI가 제안한 되물을 질문</div><div>${esc(r.clarify_question)}</div>` : ""}
     ${r && r.reasons.length ? `<div class="label">AI가 표시한 확인 이유</div><ul>${r.reasons.map(x => `<li>${esc(x)}</li>`).join("")}</ul>` : ""}
     ${warn}
+    ${r && r.redirect ? `<div class="label bad">카테고리 불일치: 고객 선택 '${esc(cats[r.redirect.from] || r.redirect.from)}' → AI 추천 '${esc(r.redirect.label)}' (초안 끝에 안내 링크 자동 추가됨)</div>` : ""}
     ${r ? `<div class="label">근거</div>${sources}` : ""}
     <div class="label">${answered ? "고객에게 전송한 답변" : "고객에게 보낼 답변 (수정 가능)"}</div>
     <textarea id="ans" ${answered ? "readonly" : ""}>${esc(answered ? i.final_answer : (r ? r.draft : ""))}</textarea>

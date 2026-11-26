@@ -15,6 +15,7 @@
   .me  { align-self:flex-end; background:#2fae5f; color:#fff; border-bottom-right-radius:4px; }
   .bot { align-self:flex-start; background:#f1f3f0; border-bottom-left-radius:4px; }
   .wait { color:#888; font-style:italic; }
+  .bot a { color:#1f7a44; word-break:break-all; }
   .tag { font-size:11px; opacity:.75; display:block; margin-bottom:3px; }
   .cats { display:flex; flex-direction:column; align-items:center; gap:8px; }
   .cats .cat { width:180px; }
@@ -42,6 +43,9 @@ let sid = localStorage.getItem("sid");
 if (!sid) { sid = crypto.randomUUID(); localStorage.setItem("sid", sid); }
 let category = null, cats = [], items = [];
 
+// 이스케이프한 뒤 https 링크만 <a>로 바꾼다
+const linkify = (s) => esc(s).replace(/https:\/\/[^\s<]+/g, u => `<a href="${u}" target="_blank" rel="noopener">${u}</a>`);
+
 function catLabel(id) { return (cats.find(c => c.id === id) || {}).label || id; }
 
 function render() {
@@ -52,7 +56,7 @@ function render() {
   const convo = items.map(i => `
     <div class="msg me"><span class="tag">${esc(catLabel(i.category))}</span>${esc(i.question)}</div>
     ${i.answered
-      ? `<div class="msg bot">${esc(i.answer)}</div>`
+      ? `<div class="msg bot">${linkify(i.answer)}</div>`
       : `<div class="msg bot wait">담당자가 확인 중이에요. 답변이 준비되면 여기에 표시돼요.</div>`}`).join("");
   const log = $("#log");
   const atBottom = log.scrollHeight - log.scrollTop - log.clientHeight < 40;
