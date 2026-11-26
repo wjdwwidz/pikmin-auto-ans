@@ -3,6 +3,7 @@
 사용:
   .venv/bin/python -m eval.run --models gpt-4.1-mini,gpt-5-mini --judge gpt-4.1
   .venv/bin/python -m eval.run --models gpt-4.1-mini --limit 3     # 앞 3문항만 (빠른 확인)
+  .venv/bin/python -m eval.run --models gpt-5-mini --effort low      # 추론 강도 지정 (gpt-5 계열만, 결과 키: gpt-5-mini@low)
 
 채점 항목 (문항마다)
   status     AI status가 기대 status(들) 중 하나인지
@@ -91,10 +92,10 @@ def judge(judge_model, case, draft):
     return json.loads(resp.choices[0].message.content), resp.usage
 
 
-def run_case(model, judge_model, case):
+def run_case(model, judge_model, case, effort=None):
     t0 = time.time()
     try:
-        r = llm.draft_answer(case["category"], case["question"], [], model=model)
+        r = llm.draft_answer(case["category"], case["question"], [], model=model, effort=effort)
     except llm.DraftError as e:
         return {**case, "error": str(e), "score": {}}
     sec = time.time() - t0
@@ -136,6 +137,8 @@ def main():
     ap.add_argument("--judge", default="", help="내용 채점용 모델 (비우면 내용 채점 생략)")
     ap.add_argument("--limit", type=int, default=0, help="앞에서부터 N문항만")
     ap.add_argument("--workers", type=int, default=4)
+    ap.add_argument("--effort", default="", choices=["", "minimal", "low", "medium", "high"],
+                    help="추론 강도 (gpt-5 계열에만 적용, 비우면 모델 기본값)")
     args = ap.parse_args()
 
     cases = load_cases()
@@ -146,9 +149,10 @@ def main():
 
     all_results = {}
     for model in models:
+        effort = args.effort if (args.effort and model.startswith("gpt-5")) else None
         with ThreadPoolExecutor(args.workers) as ex:
-            res = list(ex.map(lambda c: run_case(model, args.judge, c), cases))
-        all_results[model] = res
+            res = list(ex.map(lambda c: run_case(model, args.judge, c, effort), cases))
+        all_results[f"{model}@{effort}" if effort else model] = res
         errs = [r for r in res if r.get("error")]
         if errs:
             print(f"  {model}: 오류 {len(errs)}건 — {errs[0]['error']}")
