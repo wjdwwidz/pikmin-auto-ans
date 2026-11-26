@@ -2,6 +2,7 @@
 import json
 import os
 import re
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import openai
@@ -87,6 +88,8 @@ def build_system(cat: str, policy: str) -> str:
 4. citations에는 답의 근거로 실제로 쓴 섹션 번호만 넣는다. 근거가 없으면 빈 배열.
 5. reasons에는 status가 "needs_review"·"ask_clarify"·"out_of_scope"인 이유만 적는다. status가 "ok"면 빈 배열.
 6. 초안은 고객에게 보내는 존댓말 문장으로, 간결하게 쓴다.
+7. 문의에 붙은 <today>(한국 시간 오늘 날짜)와 비교해 시제를 정한다. 아직 오지 않은 일정은
+   "~에 오픈될 예정입니다"처럼 예정으로, 지난 일정은 "~에 오픈되었습니다"처럼 쓴다. 날짜가 오늘이면 시각까지 비교한다.
 
 이 카테고리 규칙
 {c["rules"]}
@@ -176,6 +179,12 @@ def _call(ctx: dict, messages: list, model: str, effort: str | None = None):
         raise DraftError("응답 형식을 해석하지 못했습니다.")
 
 
+def today_kst() -> str:
+    """한국 시간 기준 지금 (예: 2026-11-26 (목) 19:30 KST)."""
+    now = datetime.now(timezone(timedelta(hours=9)))
+    return now.strftime("%Y-%m-%d") + f" ({'월화수목금토일'[now.weekday()]}) " + now.strftime("%H:%M KST")
+
+
 def draft_answer(category: str, question: str, history: list[tuple[str, str]],
                  model: str | None = None, effort: str | None = None) -> dict:
     """history: 같은 고객의 이전 (문의, 최종 답변) 목록. 대화 맥락으로만 쓴다."""
@@ -186,7 +195,8 @@ def draft_answer(category: str, question: str, history: list[tuple[str, str]],
     for q, a in history[-5:]:
         messages += [{"role": "user", "content": f"<inquiry>\n{q}\n</inquiry>"},
                      {"role": "assistant", "content": a}]
-    messages.append({"role": "user", "content": f"<inquiry>\n{question}\n</inquiry>"})
+    # 오늘 날짜는 시스템 프롬프트가 아니라 마지막 문의에 붙인다 (시스템 프롬프트 캐시 유지)
+    messages.append({"role": "user", "content": f"<today>{today_kst()}</today>\n<inquiry>\n{question}\n</inquiry>"})
 
     # 1차: 고객이 고른 카테고리 문서만
     ctx = LOADED[category]
