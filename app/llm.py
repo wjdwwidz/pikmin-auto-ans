@@ -87,6 +87,8 @@ def build_system(cat: str, policy: str) -> str:
 4. citations에는 답의 근거로 실제로 쓴 섹션 번호만 넣는다. 근거가 없으면 빈 배열.
 5. reasons에는 status가 "needs_review"·"ask_clarify"·"out_of_scope"인 이유만 적는다. status가 "ok"면 빈 배열.
 6. 초안은 고객에게 보내는 존댓말 문장으로, 간결하게 쓴다.
+   채팅 화면에서 읽기 쉽게, 3문장이 넘으면 내용별로 문단을 나누고 문단 사이에 빈 줄을 하나 넣는다.
+   순서나 여러 항목을 나열할 때는 한 줄에 하나씩 "- "로 시작한다. 마크다운 기호(#, **, 표)는 쓰지 않는다.
 
 이 카테고리 규칙
 {c["rules"]}
