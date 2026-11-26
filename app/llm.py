@@ -188,8 +188,6 @@ def draft_answer(category: str, question: str, history: list[tuple[str, str]],
     if not model:
         raise DraftError(".env에 OPENAI_MODEL을 설정하세요.")
     messages = []
-    # 같은 문의를 다시 보냈다면 이전 답이 원하던 답이 아니었을 수 있으므로, 그 이전 답을 따라 하지 않게 뺀다
-    history = [(q, a) for q, a in history if q.strip() != question.strip()]
     for q, a in history[-5:]:
         messages += [{"role": "user", "content": f"<inquiry>\n{q}\n</inquiry>"},
                      {"role": "assistant", "content": a}]
