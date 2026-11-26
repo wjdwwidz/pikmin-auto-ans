@@ -42,6 +42,8 @@ const esc = (s) => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">
 let sid = localStorage.getItem("sid");
 if (!sid) { sid = crypto.randomUUID(); localStorage.setItem("sid", sid); }
 let category = null, cats = [], items = [], mode = "review";
+// 카테고리를 누를 때마다 보여 주는 안내 메시지 (화면에만 표시, 저장하지 않음). at: 그때까지의 문의 수
+let notices = [];
 const WAIT = () => mode === "auto" ? "답변을 준비하고 있어요…" : "담당자가 확인 중이에요. 답변이 준비되면 여기에 표시돼요.";
 
 // 이스케이프한 뒤 https 링크만 <a>로 바꾼다
@@ -49,24 +51,42 @@ const linkify = (s) => esc(s).replace(/https:\/\/[^\s<]+/g, u => `<a href="${u}"
 
 function catLabel(id) { return (cats.find(c => c.id === id) || {}).label || id; }
 
+// 마지막 글자에 받침이 있으면 '을', 없으면 '를' (한글이 아니면 '을(를)')
+function josa(word) {
+  const c = word.charCodeAt(word.length - 1);
+  if (c < 0xac00 || c > 0xd7a3) return "을(를)";
+  return (c - 0xac00) % 28 ? "을" : "를";
+}
+function noticeText(id) {
+  const c = cats.find(x => x.id === id) || {label: id};
+  const label = c.label;
+  return `${label}${josa(label)} 선택하셨어요.\n` +
+    (c.scope ? `${c.scope}에 대해 답변해 드려요. ` : "") + "궁금한 내용을 입력해 주세요.";
+}
+
 function render() {
   const intro = `
     <div class="msg bot">안녕하세요! 어떤 내용이 궁금하신가요?
 <div class="cats" style="margin-top:8px">${cats.map(c =>
       `<button class="cat ${c.id === category ? "on" : ""}" data-id="${c.id}">${esc(c.label)}</button>`).join("")}</div></div>`;
-  const convo = items.map(i => `
+  const noticeAt = (n) => notices.filter(x => x.at === n)
+    .map(x => `<div class="msg bot">${esc(noticeText(x.category))}</div>`).join("");
+  const convo = noticeAt(0) + items.map((i, idx) => `
     <div class="msg me"><span class="tag">${esc(catLabel(i.category))}</span>${esc(i.question)}</div>
     ${i.answered
       ? `<div class="msg bot">${linkify(i.answer)}</div>`
-      : `<div class="msg bot wait">${WAIT()}</div>`}`).join("");
+      : `<div class="msg bot wait">${WAIT()}</div>`}
+    ${noticeAt(idx + 1)}`).join("");
   const log = $("#log");
   const atBottom = log.scrollHeight - log.scrollTop - log.clientHeight < 40;
   log.innerHTML = intro + convo;
   document.querySelectorAll(".cat").forEach(b => b.onclick = () => {
     category = b.dataset.id;
+    notices.push({at: items.length, category});
     $("#q").disabled = false; $("#send").disabled = false;
     $("#q").placeholder = `${catLabel(category)} 관련 문의를 입력해 주세요`;
     $("#q").focus(); render();
+    $("#log").scrollTop = $("#log").scrollHeight;
   });
   if (atBottom) log.scrollTop = log.scrollHeight;
 }
