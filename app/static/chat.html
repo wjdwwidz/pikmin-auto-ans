@@ -29,7 +29,7 @@
 </head>
 <body>
 <div class="wrap">
-  <header>피크민 블룸 고객센터<small>담당자가 확인한 뒤 답변을 드려요</small></header>
+  <header>피크민 블룸 고객센터<small id="sub">담당자가 확인한 뒤 답변을 드려요</small></header>
   <div id="log"></div>
   <form id="f">
     <textarea id="q" placeholder="먼저 위에서 문의 종류를 골라 주세요" disabled></textarea>
@@ -41,7 +41,8 @@ const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 let sid = localStorage.getItem("sid");
 if (!sid) { sid = crypto.randomUUID(); localStorage.setItem("sid", sid); }
-let category = null, cats = [], items = [];
+let category = null, cats = [], items = [], mode = "review";
+const WAIT = () => mode === "auto" ? "답변을 준비하고 있어요…" : "담당자가 확인 중이에요. 답변이 준비되면 여기에 표시돼요.";
 
 // 이스케이프한 뒤 https 링크만 <a>로 바꾼다
 const linkify = (s) => esc(s).replace(/https:\/\/[^\s<]+/g, u => `<a href="${u}" target="_blank" rel="noopener">${u}</a>`);
@@ -57,7 +58,7 @@ function render() {
     <div class="msg me"><span class="tag">${esc(catLabel(i.category))}</span>${esc(i.question)}</div>
     ${i.answered
       ? `<div class="msg bot">${linkify(i.answer)}</div>`
-      : `<div class="msg bot wait">담당자가 확인 중이에요. 답변이 준비되면 여기에 표시돼요.</div>`}`).join("");
+      : `<div class="msg bot wait">${WAIT()}</div>`}`).join("");
   const log = $("#log");
   const atBottom = log.scrollHeight - log.scrollTop - log.clientHeight < 40;
   log.innerHTML = intro + convo;
@@ -100,8 +101,10 @@ function alertMsg(t) { $("#log").insertAdjacentHTML("beforeend", `<div class="ms
 
 (async () => {
   cats = await (await fetch("/api/categories")).json();
+  mode = (await (await fetch("/api/config")).json()).answer_mode;
+  if (mode === "auto") $("#sub").textContent = "궁금한 점을 물어보시면 바로 답변해 드려요";
   render(); await refresh();
-  setInterval(refresh, 4000);  // 승인된 답변이 있는지 주기적으로 확인
+  setInterval(refresh, mode === "auto" ? 1500 : 4000);  // 답변이 있는지 주기적으로 확인
 })();
 </script>
 </body>
