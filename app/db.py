@@ -1,7 +1,9 @@
 """문의 저장소 (SQLite 파일 하나: data/app.db).
 
-문의 상태 흐름: drafting(AI 초안 작성 중) → review(관리자 검토 대기) → answered(승인·전송 완료)
-                drafting → failed(초안 생성 실패, 관리자가 직접 작성하거나 다시 생성)
+문의 상태 흐름
+  review 모드: drafting(AI 초안 작성 중) → review(관리자 검토 대기) → answered(승인·전송 완료)
+               drafting → failed(초안 생성 실패, 관리자가 직접 작성하거나 다시 생성)
+  auto 모드:   drafting → answered (answered_by='ai', 실패해도 안내 문구로 answered)
 """
 import json
 import os
@@ -33,6 +35,9 @@ def init():
                 created_at   TEXT NOT NULL,
                 answered_at  TEXT
             )""")
+        cols = {r[1] for r in con.execute("PRAGMA table_info(inquiries)")}
+        if "answered_by" not in cols:  # 기존 DB 호환: 누가 답했는지 (ai / admin)
+            con.execute("ALTER TABLE inquiries ADD COLUMN answered_by TEXT")
 
 
 def _now():
@@ -75,10 +80,10 @@ def set_drafting(inquiry_id: int):
         con.execute("UPDATE inquiries SET state='drafting', ai_error=NULL WHERE id=?", (inquiry_id,))
 
 
-def approve(inquiry_id: int, answer: str):
+def approve(inquiry_id: int, answer: str, by: str = "admin"):
     with _conn() as con:
-        con.execute("UPDATE inquiries SET state='answered', final_answer=?, answered_at=? WHERE id=?",
-                    (answer, _now(), inquiry_id))
+        con.execute("UPDATE inquiries SET state='answered', final_answer=?, answered_at=?, answered_by=? WHERE id=?",
+                    (answer, _now(), by, inquiry_id))
 
 
 def by_session(session_id: str):
