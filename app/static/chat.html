@@ -69,7 +69,8 @@ const shown = new Set();
 const WAIT = () => mode === "auto" ? "답변을 준비하고 있어요…" : "담당자가 확인 중이에요. 답변이 준비되면 여기에 표시돼요.";
 
 // 이스케이프한 뒤 https 링크만 <a>로 바꾼다
-const linkify = (s) => esc(s).replace(/https:\/\/[^\s<]+/g, u => `<a href="${u}" target="_blank" rel="noopener">${u}</a>`);
+// 주소에 쓰이는 영문·숫자·기호까지만 링크로 (괄호·한글·끝의 마침표는 제외)
+const linkify = (s) => esc(s).replace(/https:\/\/[A-Za-z0-9\-._~:\/?#@!$&*+,;=%]*[A-Za-z0-9\-_~\/#=%]/g, u => `<a href="${u}" target="_blank" rel="noopener">${u}</a>`);
 
 function catLabel(id) { return (cats.find(c => c.id === id) || {}).label || id; }
 
