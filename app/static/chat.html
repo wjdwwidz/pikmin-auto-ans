@@ -6,7 +6,8 @@
 <title>피크민 블룸 물어보세요!</title>
 <style>
   * { box-sizing: border-box; }
-  body { margin:0; font-family:-apple-system,"Apple SD Gothic Neo",sans-serif; background:#eef3ea; color:#222; }
+  button, textarea { font-family:inherit; }  /* 버튼·입력창도 같은 폰트 */
+  body { margin:0; font-family:"Poor Story",-apple-system,"Apple SD Gothic Neo",sans-serif; background:#eef3ea; color:#222; }
   .wrap { max-width:520px; height:100vh; margin:0 auto; display:flex; flex-direction:column; background:#fff; }
   header { padding:14px 16px; background:#2fae5f; color:#fff; font-weight:700; }
   header small { display:block; font-weight:400; opacity:.85; font-size:12px; margin-top:2px; }
@@ -40,6 +41,9 @@
   button.send { border:0; background:#2fae5f; color:#fff; border-radius:10px; padding:0 16px; font-size:15px; cursor:pointer; }
   button.send:disabled { opacity:.4; }
 </style>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Poor+Story&display=swap" rel="stylesheet">
 </head>
 <body>
 <div class="wrap">
@@ -82,13 +86,17 @@ function noticeText(id) {
     (c.scope ? `${c.scope}에 대해 답변해 드려요. ` : "") + "궁금한 내용을 입력해 주세요.";
 }
 
-function render() {
-  const intro = `
-    <div class="msg bot" data-k="intro">안녕하세요! 어떤 내용이 궁금하신가요?
+// 카테고리 버튼이 들어 있는 말풍선 (k: 애니메이션용 말풍선 키)
+const picker = (text, k) => `
+    <div class="msg bot" data-k="${k}">${esc(text)}
 <div class="cats" style="margin-top:8px">${cats.map(c =>
       `<button class="cat ${c.id === category ? "on" : ""}" data-id="${c.id}">${esc(c.label)}</button>`).join("")}</div></div>`;
+
+function render() {
+  const intro = picker("안녕하세요! 어떤 내용이 궁금하신가요?", "intro");
   const noticeAt = (n) => notices.filter(x => x.at === n)
-    .map(x => `<div class="msg bot" data-k="n${x.k}">${esc(noticeText(x.category))}</div>`).join("");
+    .map(x => x.picker ? picker(x.picker, `p${x.k}`)
+                       : `<div class="msg bot" data-k="n${x.k}">${esc(noticeText(x.category))}</div>`).join("");
   const convo = noticeAt(0) + items.map((i, idx) => `
     <div class="msg me" data-k="q${i.id}"><span class="tag">${esc(catLabel(i.category))}</span>${esc(i.question)}</div>
     ${i.answered
@@ -157,6 +165,12 @@ function alertMsg(t) { $("#log").insertAdjacentHTML("beforeend", `<div class="ms
   mode = (await (await fetch("/api/config")).json()).answer_mode;
   if (mode === "auto") $("#sub").textContent = "궁금한 점을 물어보시면 바로 답변해 드려요";
   render(); await refresh();
+  // 다시 들어왔는데 이전 대화가 있으면, 카테고리를 다시 고를 수 있게 맨 아래에 선택 말풍선을 한 번 더 보낸다
+  if (items.length) {
+    notices.push({at: items.length, picker: "다시 오셨네요! 이어서 궁금한 내용의 종류를 골라 주세요.", k: notices.length});
+    render();
+    $("#log").scrollTop = $("#log").scrollHeight;
+  }
   setInterval(refresh, mode === "auto" ? 1500 : 4000);  // 답변이 있는지 주기적으로 확인
 })();
 </script>
