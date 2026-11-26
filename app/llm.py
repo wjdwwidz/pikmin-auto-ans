@@ -2,6 +2,7 @@
 import json
 import os
 import re
+from difflib import SequenceMatcher
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -308,4 +309,18 @@ def draft_answer(category: str, question: str, history: list[tuple[str, str]],
         "calls": len(usages),
     }
     result["model"] = model
+    # 이전 답변과 거의 같은 답이 또 나오면, 새 대화를 시작해 보라는 안내를 서버가 붙인다
+    result["repeated"] = any(a and SequenceMatcher(None, _norm(a), _norm(result["draft"])).ratio() >= REPEAT_RATIO
+                             for _, a in history[-3:])
+    if result["repeated"]:
+        result["draft"] = result["draft"].rstrip() + "\n\n" + REPEAT_NOTE
     return result
+
+
+REPEAT_RATIO = 0.65  # 이전 답변과 이 이상 비슷하면 '반복'으로 본다
+REPEAT_NOTE = "같은 답변이 반복된다면 위쪽의 '새 대화' 버튼을 눌러 새 대화를 시작해 보세요."
+
+
+def _norm(s: str) -> str:
+    """비교용: 이미 붙은 반복 안내를 빼고 공백을 없앤다."""
+    return re.sub(r"\s+", "", s.replace(REPEAT_NOTE, ""))
