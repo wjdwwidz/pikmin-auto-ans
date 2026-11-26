@@ -2,6 +2,7 @@
 import json
 import os
 import re
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import openai
@@ -75,6 +76,11 @@ def build_system(cat: str, policy: str) -> str:
    - 문의 주제 자체가 어느 카테고리 문서에도 없으면(예: 계정 비밀번호, 공개되지 않은 드롭률) status를 "out_of_scope"로 두고,
      초안에는 이 창구에서 안내할 수 없는 내용이라고만 정중하게 쓴다. 다른 창구·방법을 지어내 안내하지 않는다.
    - 주제는 문서에 있지만 사람의 판단이 필요하면(아래 3번) status를 "needs_review"로 둔다.
+   - 문의가 단어나 짧은 구뿐이면(예: "동굴업뎃", "비밀동굴?") 특정 질문(일정, 조건 등)으로 좁혀 해석하지 않는다.
+     그 주제가 무엇인지 개요를 먼저 설명하고 핵심 정보(일정·조건 등) 2~3가지를 덧붙인 뒤,
+     (업데이트·신규 기능이면 오픈 일정을 핵심 정보에 꼭 포함한다)
+     더 궁금한 점이 있으면 물어봐 달라고 마무리한다. 이 경우 status는 "ok"로 둔다.
+     이전 대화에 같은 문의와 다른 형태의 답이 있어도 그 답을 따라 쓰지 말고 이 규칙대로 답한다.
 2. 초안을 쓰기 전에 먼저 문의 주제가 아래 카테고리 중 어디에 속하는지 판단해 suggested_category에 넣는다.
    고객이 고른 카테고리와 상관없이 주제 목록만 보고 판단한다. 지금 받은 <policy>에 없는 주제라도
    다른 카테고리의 주제 목록에 있으면 그 카테고리 id를 넣는다. 어디에도 없으면 'none'. 카테고리 목록:
@@ -87,6 +93,10 @@ def build_system(cat: str, policy: str) -> str:
 4. citations에는 답의 근거로 실제로 쓴 섹션 번호만 넣는다. 근거가 없으면 빈 배열.
 5. reasons에는 status가 "needs_review"·"ask_clarify"·"out_of_scope"인 이유만 적는다. status가 "ok"면 빈 배열.
 6. 초안은 고객에게 보내는 존댓말 문장으로, 간결하게 쓴다.
+   채팅 화면에서 읽기 쉽게, 3문장이 넘으면 내용별로 문단을 나누고 문단 사이에 빈 줄을 하나 넣는다.
+   순서나 여러 항목을 나열할 때는 한 줄에 하나씩 "- "로 시작한다. 마크다운 기호(#, **, 표)는 쓰지 않는다.
+7. 문의에 붙은 <today>(한국 시간 오늘 날짜)와 비교해 시제를 정한다. 아직 오지 않은 일정은
+   "~에 오픈될 예정입니다"처럼 예정으로, 지난 일정은 "~에 오픈되었습니다"처럼 쓴다. 날짜가 오늘이면 시각까지 비교한다.
 
 이 카테고리 규칙
 {c["rules"]}
@@ -176,6 +186,23 @@ def _call(ctx: dict, messages: list, model: str, effort: str | None = None):
         raise DraftError("응답 형식을 해석하지 못했습니다.")
 
 
+def today_kst() -> str:
+    """한국 시간 기준 지금 (예: 2026-11-26 (목) 19:30 KST)."""
+    now = datetime.now(timezone(timedelta(hours=9)))
+    return now.strftime("%Y-%m-%d") + f" ({'월화수목금토일'[now.weekday()]}) " + now.strftime("%H:%M KST")
+
+
+def paragraphize(text: str, per: int = 2) -> str:
+    """줄바꿈이 하나도 없는 3문장 이상 답변을 per문장씩 문단으로 나눈다. 이미 줄을 나눴으면 그대로 둔다."""
+    text = text.strip()
+    if "\n" in text:
+        return text
+    sentences = re.split(r"(?<=[.!?])\s+", text)
+    if len(sentences) < 3:
+        return text
+    return "\n\n".join(" ".join(sentences[i:i + per]) for i in range(0, len(sentences), per))
+
+
 def draft_answer(category: str, question: str, history: list[tuple[str, str]],
                  model: str | None = None, effort: str | None = None) -> dict:
     """history: 같은 고객의 이전 (문의, 최종 답변) 목록. 대화 맥락으로만 쓴다."""
@@ -186,7 +213,8 @@ def draft_answer(category: str, question: str, history: list[tuple[str, str]],
     for q, a in history[-5:]:
         messages += [{"role": "user", "content": f"<inquiry>\n{q}\n</inquiry>"},
                      {"role": "assistant", "content": a}]
-    messages.append({"role": "user", "content": f"<inquiry>\n{question}\n</inquiry>"})
+    # 오늘 날짜는 시스템 프롬프트가 아니라 마지막 문의에 붙인다 (시스템 프롬프트 캐시 유지)
+    messages.append({"role": "user", "content": f"<today>{today_kst()}</today>\n<inquiry>\n{question}\n</inquiry>"})
 
     # 1차: 고객이 고른 카테고리 문서만
     ctx = LOADED[category]
@@ -214,6 +242,9 @@ def draft_answer(category: str, question: str, history: list[tuple[str, str]],
     if not (sug in CATEGORIES and sug != category) and other_topic:
         sug = first_sug
     result["suggested_category"] = sug
+
+    # 모델이 문단을 나누지 않고 한 덩어리로 쓴 경우, 서버가 2문장씩 문단으로 나눈다.
+    result["draft"] = paragraphize(result["draft"])
 
     # 다른 카테고리가 맞다고 판단하면, 그 카테고리의 공식 안내 페이지 링크를 서버가 초안에 붙인다.
     # (URL을 모델이 쓰지 않게 해서 존재하지 않는 주소를 막는다)
