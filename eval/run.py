@@ -1,8 +1,8 @@
-"""모델 평가: data/questions.md 정답 세트로 모델별 답변 품질을 채점한다.
+"""모델 평가: eval/questions.md 정답 세트로 모델별 답변 품질을 채점한다.
 
 사용:
-  .venv/bin/python -m scripts.eval --models gpt-4.1-mini,gpt-5-mini --judge gpt-4.1
-  .venv/bin/python -m scripts.eval --models gpt-4.1-mini --limit 3     # 앞 3문항만 (빠른 확인)
+  .venv/bin/python -m eval.run --models gpt-4.1-mini,gpt-5-mini --judge gpt-4.1
+  .venv/bin/python -m eval.run --models gpt-4.1-mini --limit 3     # 앞 3문항만 (빠른 확인)
 
 채점 항목 (문항마다)
   status     AI status가 기대 status(들) 중 하나인지
@@ -11,7 +11,7 @@
   cite_hit   정답 근거 번호를 하나 이상 포함하는지 (정답 근거가 '—'면 채점 제외)
   interp_ok  [해석]이 없는 섹션만 근거로 썼는데 '원문 해석에 근거'를 붙이지 않았는지
   content    초안 내용이 기대 답변 요지와 맞는지 (judge 모델이 채점)
-결과: results/eval-<시각>.md (요약표 + 문항별 표), results/eval-<시각>.json (원자료)
+결과: eval/results/eval-<시각>.md (요약표 + 문항별 표), eval/results/eval-<시각>.json (원자료)
 """
 import argparse
 import json
@@ -23,14 +23,15 @@ from pathlib import Path
 
 from app import llm
 
-ROOT = Path(__file__).resolve().parent.parent
+HERE = Path(__file__).resolve().parent  # eval/
+ROOT = HERE.parent
 STATUSES = {"ok", "needs_review", "ask_clarify", "out_of_scope"}
 
 
 def load_cases():
     """questions.md: | # | category | 문의 | 기대 status | 기대 추천 카테고리 | 기대 답변 요지 | 근거 |"""
     rows = []
-    for line in (ROOT / "data" / "questions.md").read_text(encoding="utf-8").splitlines():
+    for line in (HERE / "questions.md").read_text(encoding="utf-8").splitlines():
         m = re.match(r"^\|\s*(\d+)\s*\|" + r"(.+)\|" * 6 + r"\s*$", line)
         if not m:
             continue
@@ -175,7 +176,7 @@ def main():
                 print(f"  #{r['no']:>2} {','.join(miss):<28} {r['question'][:30]}{note[:90]}")
 
     stamp = f"{datetime.now():%Y%m%d-%H%M%S}"
-    outdir = ROOT / "results"
+    outdir = HERE / "results"
     outdir.mkdir(exist_ok=True)
     (outdir / f"eval-{stamp}.json").write_text(
         json.dumps({"judge": args.judge, "results": all_results}, ensure_ascii=False, indent=1), encoding="utf-8")
@@ -194,7 +195,7 @@ def mark(v):
 
 def to_markdown(all_results, judge_model, n):
     L = [f"# 모델 평가 결과 ({datetime.now():%Y-%m-%d %H:%M})", "",
-         f"- 문항: {n}개 (`data/questions.md`)",
+         f"- 문항: {n}개 (`eval/questions.md`)",
          f"- 내용 채점(judge): {judge_model or '없음'}",
          "- 채점 항목: **상태** 기대 상태 일치 / **근거실재** 지어낸 근거 번호 없음 / "
          "**정답근거** 정답 근거 포함 / **해석표시** '원문 해석' 표시를 맞게 사용 / **내용** 기대 요지와 사실관계 일치",

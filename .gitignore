@@ -17,7 +17,7 @@ notes/
 data/app.db
 
 # 평가 결과
-results/
+eval/results/
 
 # QA 테스트 케이스·실행 결과 (Google 시트 기준으로 관리)
 qa/
