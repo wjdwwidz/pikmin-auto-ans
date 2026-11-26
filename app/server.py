@@ -69,7 +69,8 @@ def config():
 
 @app.get("/api/categories")
 def categories():
-    return [{"id": k, "label": v["label"], "scope": v["scope"]} for k, v in llm.CATEGORIES.items()]
+    return [{"id": k, "label": v["label"], "scope": v["scope"],
+             "thumbnail": v.get("thumbnail")} for k, v in llm.CATEGORIES.items()]
 
 
 # ---------- 고객 API ----------
@@ -89,6 +90,16 @@ def create_inquiry(body: NewInquiry, bg: BackgroundTasks):
     return {"id": inquiry_id}
 
 
+def answer_images(q) -> list[dict]:
+    """답변 근거 섹션에 딸린 공지 이미지 (문서에 적힌 주소만, 중복 제거)."""
+    seen, out = set(), []
+    for c in ((q.get("ai_result") or {}).get("citations") or []):
+        for img in llm.IMAGES.get(c, []):
+            if img["url"] not in seen:
+                seen.add(img["url"]); out.append(img)
+    return out
+
+
 @app.get("/api/inquiries")
 def my_inquiries(session_id: str):
     # 고객에게는 AI 초안을 절대 보내지 않는다: 승인된 최종 답변만.
@@ -96,6 +107,7 @@ def my_inquiries(session_id: str):
         {"id": q["id"], "category": q["category"], "question": q["question"],
          "answered": q["state"] == "answered",
          "answer": q["final_answer"] if q["state"] == "answered" else None,
+         "images": answer_images(q) if q["state"] == "answered" else [],
          "created_at": q["created_at"], "answered_at": q["answered_at"]}
         for q in db.by_session(session_id)
     ]
