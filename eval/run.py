@@ -53,7 +53,7 @@ def interp_sections(category):
     """[해석] 표시가 들어 있는 섹션 번호 집합."""
     out = set()
     for f in (ROOT / "data" / "policy" / category).glob("*.md"):
-        parts = re.split(r"^(#{2,3} (?:S|Q|P|PQ)-\d{2}) ", f.read_text(encoding="utf-8"), flags=re.M)
+        parts = re.split(r"^(#{2,3} [A-Z]{1,2}-\d{2}) ", f.read_text(encoding="utf-8"), flags=re.M)
         for head, body in zip(parts[1::2], parts[2::2]):
             body = re.split(r"^# ", body, flags=re.M)[0]  # 다음 큰 제목(# ...) 전까지만
             if "[해석]" in body:
