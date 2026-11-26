@@ -22,7 +22,7 @@ dev:             ## 서버 실행 + 코드 바뀌면 자동 재시작 (개발용
 models:          ## OpenAI 계정에서 쓸 수 있는 GPT 모델 목록
 	@$(PY) -c "from dotenv import load_dotenv; load_dotenv(); import openai; print(\"\\n\".join(sorted(m.id for m in openai.OpenAI().models.list() if m.id.startswith(\"gpt\"))))"
 
-reset-db:        ## 저장된 문의 전부 삭제 (data/app.db 삭제, 서버 끄고 실행)
+reset-db:        ## 로컬 문의 전부 삭제 (data/app.db 삭제, 서버 끄고 실행. PostgreSQL은 해당 없음)
 	rm -f data/app.db
 
 eval:            ## 모델 평가. 예) make eval MODELS=gpt-4.1-mini,gpt-5-mini JUDGE=gpt-4.1 LIMIT=3 EFFORT=low
