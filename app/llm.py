@@ -44,6 +44,17 @@ CATEGORIES = {
 - 한국 18세 미만 닌텐도 어카운트는 캠페인 대상이 아니다. 나이·국가가 관련될 수 있으면 이를 안내한다.
 - 이미 받은 특전의 재지급, 어카운트 이전·복구 요청은 status를 "needs_review"로 둔다.""",
     },
+    "flower-forecast": {
+        "label": "12월의 빅 플라워 예보",
+        "thumbnail": "https://lh3.googleusercontent.com/WiG314D_6EewR4Dd8cr12Pqu8REhfgdh2_vofgv_4JX5WTlI4mrfVU2-I7-ZSbEsJOBnPHt5hX8gWvbmBuR1ze_s2KV9qNopLmj04XB-8fI",
+        "scope": "12월 이달의 꽃(애기괭이밥)·빅 플라워 예보·정수·커뮤니티 데이 일정",
+        "topics": "이달의 꽃 애기괭이밥(하양·노랑·빨강·파랑), 애기괭이밥 피크민 버섯 전투 강화, 빅 플라워로 필 수 있는 꽃 "
+                  "(포인세티아·설강화·샐비어·프림로즈·제라늄·애기괭이밥), 버섯 과일에서 얻는 정수, 12월 커뮤니티 데이(12/12~13)",
+        "guide": {"title": "12월의 빅 플라워 예보 공지",
+                  "url": "https://pikminbloom.com/ko/news/dec26-flowerforecast"},
+        "rules": """- 커뮤니티 데이는 날짜(12/12~13)만 공지됐다. 세부 내용(보너스·이벤트 꽃 등)을 물으면 아직 공개되지 않았다고 답한다.
+- 빅 플라워가 어떤 꽃으로 필지는 '가능성'이다. 확정이나 확률을 말하지 않는다.""",
+    },
     "holiday-event": {
         "label": "홀리데이 이벤트",
         "thumbnail": "https://lh3.googleusercontent.com/gSUglfgOMqw8FW08AqPS-ozCcqIQCQifRir43-xaoEjfY1rFuicjHlXrJvS1Ip5TkQxVnY5wFFZVT9tkFi2eXkIKtu8XCiU4cJA7sBQ5BA=w800-e365",
