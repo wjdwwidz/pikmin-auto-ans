@@ -13,6 +13,10 @@
   header { display:flex; align-items:center; justify-content:space-between; gap:10px; }
   button.new { flex:none; border:1px solid rgba(255,255,255,.7); background:transparent; color:#fff; border-radius:999px; padding:5px 11px; font-size:12px; cursor:pointer; }
   button.new:hover { background:rgba(255,255,255,.15); }
+  /* 대화 맨 아래 '새 대화 시작하기' 버튼 */
+  .restart { align-self:center; margin-top:4px; border:1px dashed #2fae5f; background:#f4fbf6; color:#1f7a44;
+             border-radius:999px; padding:7px 16px; font-size:13px; cursor:pointer; }
+  .restart:hover { background:#e6f5eb; }
   #log { flex:1; overflow-y:auto; padding:16px; display:flex; flex-direction:column; gap:10px; }
   .msg { max-width:82%; padding:10px 13px; border-radius:14px; line-height:1.55; white-space:pre-wrap; font-size:15px; }
   .me  { align-self:flex-end; background:#2fae5f; color:#fff; border-bottom-right-radius:4px; }
@@ -83,7 +87,11 @@ function render() {
     ${noticeAt(idx + 1)}`).join("");
   const log = $("#log");
   const atBottom = log.scrollHeight - log.scrollTop - log.clientHeight < 40;
-  log.innerHTML = intro + convo;
+  // 대화가 있으면 맨 아래에 새 대화 시작 버튼을 보여 준다
+  const restart = items.length ? `<button type="button" class="restart">↺ 새 대화 시작하기</button>` : "";
+  log.innerHTML = intro + convo + restart;
+  const rb = log.querySelector(".restart");
+  if (rb) rb.onclick = startNewChat;
   document.querySelectorAll(".cat").forEach(b => b.onclick = () => {
     category = b.dataset.id;
     notices.push({at: items.length, category});
@@ -123,13 +131,14 @@ $("#q").addEventListener("keydown", (e) => {
   if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); $("#f").requestSubmit(); }
 });
 // 새 대화: 고객 ID를 새로 만들어 빈 대화로 시작한다. 이전 대화는 서버(관리자 화면)에 그대로 남는다.
-$("#newChat").onclick = () => {
+function startNewChat() {
   sid = crypto.randomUUID(); localStorage.setItem("sid", sid);
   category = null; items = []; notices = [];
   $("#q").value = ""; $("#q").disabled = true; $("#send").disabled = true;
   $("#q").placeholder = "먼저 위에서 문의 종류를 골라 주세요";
   render();
-};
+}
+$("#newChat").onclick = startNewChat;
 function alertMsg(t) { $("#log").insertAdjacentHTML("beforeend", `<div class="msg bot wait">${esc(t)}</div>`); }
 
 (async () => {
