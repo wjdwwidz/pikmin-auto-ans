@@ -2,6 +2,7 @@
 import json
 import os
 import re
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import openai
@@ -94,6 +95,8 @@ def build_system(cat: str, policy: str) -> str:
 6. 초안은 고객에게 보내는 존댓말 문장으로, 간결하게 쓴다.
    채팅 화면에서 읽기 쉽게, 3문장이 넘으면 내용별로 문단을 나누고 문단 사이에 빈 줄을 하나 넣는다.
    순서나 여러 항목을 나열할 때는 한 줄에 하나씩 "- "로 시작한다. 마크다운 기호(#, **, 표)는 쓰지 않는다.
+7. 문의에 붙은 <today>(한국 시간 오늘 날짜)와 비교해 시제를 정한다. 아직 오지 않은 일정은
+   "~에 오픈될 예정입니다"처럼 예정으로, 지난 일정은 "~에 오픈되었습니다"처럼 쓴다. 날짜가 오늘이면 시각까지 비교한다.
 
 이 카테고리 규칙
 {c["rules"]}
@@ -183,6 +186,12 @@ def _call(ctx: dict, messages: list, model: str, effort: str | None = None):
         raise DraftError("응답 형식을 해석하지 못했습니다.")
 
 
+def today_kst() -> str:
+    """한국 시간 기준 지금 (예: 2026-11-26 (목) 19:30 KST)."""
+    now = datetime.now(timezone(timedelta(hours=9)))
+    return now.strftime("%Y-%m-%d") + f" ({'월화수목금토일'[now.weekday()]}) " + now.strftime("%H:%M KST")
+
+
 def paragraphize(text: str, per: int = 2) -> str:
     """줄바꿈이 하나도 없는 3문장 이상 답변을 per문장씩 문단으로 나눈다. 이미 줄을 나눴으면 그대로 둔다."""
     text = text.strip()
@@ -204,7 +213,8 @@ def draft_answer(category: str, question: str, history: list[tuple[str, str]],
     for q, a in history[-5:]:
         messages += [{"role": "user", "content": f"<inquiry>\n{q}\n</inquiry>"},
                      {"role": "assistant", "content": a}]
-    messages.append({"role": "user", "content": f"<inquiry>\n{question}\n</inquiry>"})
+    # 오늘 날짜는 시스템 프롬프트가 아니라 마지막 문의에 붙인다 (시스템 프롬프트 캐시 유지)
+    messages.append({"role": "user", "content": f"<today>{today_kst()}</today>\n<inquiry>\n{question}\n</inquiry>"})
 
     # 1차: 고객이 고른 카테고리 문서만
     ctx = LOADED[category]
