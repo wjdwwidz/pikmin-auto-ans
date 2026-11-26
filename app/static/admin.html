@@ -130,6 +130,7 @@ function renderDetail() {
     ${r && r.clarify_question ? `<div class="label">AI가 제안한 되물을 질문</div><div>${esc(r.clarify_question)}</div>` : ""}
     ${r && r.reasons.length ? `<div class="label">AI가 표시한 확인 이유</div><ul>${r.reasons.map(x => `<li>${esc(x)}</li>`).join("")}</ul>` : ""}
     ${warn}
+    ${r && r.fallback ? `<div class="label">${r.fallback.used ? "다른 카테고리 문서까지 찾아서 답함" : "다른 카테고리 문서까지 찾아봤지만 답 없음"} (${esc(r.fallback.reason)})</div>` : ""}
     ${r && r.redirect ? `<div class="label bad">카테고리 불일치: 고객 선택 '${esc(cats[r.redirect.from] || r.redirect.from)}' → AI 추천 '${esc(r.redirect.label)}' (초안 끝에 안내 링크 자동 추가됨)</div>` : ""}
     ${r ? `<div class="label">근거</div>${sources}` : ""}
     <div class="label">${answered ? "고객에게 전송한 답변" : "고객에게 보낼 답변 (수정 가능)"}</div>
@@ -139,7 +140,7 @@ function renderDetail() {
       <button id="approve">승인하고 전송</button>
       <button class="sec" id="regen" ${i.state === "drafting" ? "disabled" : ""}>AI 초안 다시 만들기</button>
     </div><div id="derr" class="err"></div>`}
-    ${r ? `<div class="meta">${esc(r.model)} · 토큰 입력 ${r.usage.input} (캐시 ${r.usage.cache_read}) · 출력 ${r.usage.output}</div>` : ""}`;
+    ${r ? `<div class="meta">${esc(r.model)} · 호출 ${r.usage.calls || 1}회 · 토큰 입력 ${r.usage.input} (캐시 ${r.usage.cache_read}) · 출력 ${r.usage.output}</div>` : ""}`;
   if (answered) return;
   $("#ans").oninput = () => { dirty = true; };
   $("#approve").onclick = async () => {
