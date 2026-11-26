@@ -38,10 +38,20 @@ CATEGORIES = {
 - 한국 18세 미만 닌텐도 어카운트는 캠페인 대상이 아니다. 나이·국가가 관련될 수 있으면 이를 안내한다.
 - 이미 받은 특전의 재지급, 어카운트 이전·복구 요청은 status를 "needs_review"로 둔다.""",
     },
+    "holiday-event": {
+        "label": "홀리데이 이벤트",
+        "scope": "2026년 12월 홀리데이 이벤트(핸드벨 데코피크민) 일정·보상",
+        "topics": "이벤트 기간, 도전 임무·핸드벨 데코피크민 모종, 프리미엄 이벤트 패스, 얼리 버드 보너스, 스노 글로브 임무·Mii 코스튬, "
+                  "2025 장식·방울 장식 데코피크민, 특이 버섯·미스터리 상자·버섯 배틀 메가폰, 숍 아이템, 스페셜 임무 티켓, 친구 초대 모종",
+        "guide": {"title": "홀리데이 이벤트 공지",
+                  "url": "https://pikminbloom.com/ko/news/dec26-holidayevent"},
+        "rules": """- 날짜·시간은 모두 현지 시간 기준이다. 판매·적용 기간이 항목마다 다르니(12/1~31, 12/16~1/7, 2/28 마감) 해당 항목의 기간으로 답한다.
+- 공지에 없는 확률(랜덤 보상·모종 색 확률), 결제·환불 요청은 status를 "needs_review"로 둔다.""",
+    },
 }
 
 
-SECTION_RE = r"^#{2,3} ((?:S|Q|P|PQ)-\d{2}) (.+)$"  # "## S-05 제목" / "### Q-16 제목" / "## P-03" / "### PQ-01"
+SECTION_RE = r"^#{2,3} ([A-Z]{1,2}-\d{2}) (.+)$"  # "## S-05 제목" / "### Q-16 제목" / "## P-03" / "### PQ-01" / "## H-00" (영문 대문자 1~2자 + 두 자리)
 
 
 def load_category(cat: str):
@@ -52,7 +62,7 @@ def load_category(cat: str):
         text = f.read_text(encoding="utf-8")
         docs.append(f'<page file="{f.name}">\n{text}\n</page>')
         titles.update(re.findall(SECTION_RE, text, flags=re.M))
-        parts = re.split(r"^#{2,3} ((?:S|Q|P|PQ)-\d{2}) ", text, flags=re.M)
+        parts = re.split(r"^#{2,3} ([A-Z]{1,2}-\d{2}) ", text, flags=re.M)
         for sec_id, body in zip(parts[1::2], parts[2::2]):
             body = re.split(r"^# ", body, flags=re.M)[0]  # 다음 큰 제목(# ...) 전까지만
             if "[해석]" in body:
