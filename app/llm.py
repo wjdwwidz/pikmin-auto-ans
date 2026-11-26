@@ -87,6 +87,8 @@ def build_system(cat: str, policy: str) -> str:
 4. citations에는 답의 근거로 실제로 쓴 섹션 번호만 넣는다. 근거가 없으면 빈 배열.
 5. reasons에는 status가 "needs_review"·"ask_clarify"·"out_of_scope"인 이유만 적는다. status가 "ok"면 빈 배열.
 6. 초안은 고객에게 보내는 존댓말 문장으로, 간결하게 쓴다.
+   채팅 화면에서 읽기 쉽게, 3문장이 넘으면 내용별로 문단을 나누고 문단 사이에 빈 줄을 하나 넣는다.
+   순서나 여러 항목을 나열할 때는 한 줄에 하나씩 "- "로 시작한다. 마크다운 기호(#, **, 표)는 쓰지 않는다.
 
 이 카테고리 규칙
 {c["rules"]}
@@ -176,6 +178,17 @@ def _call(ctx: dict, messages: list, model: str, effort: str | None = None):
         raise DraftError("응답 형식을 해석하지 못했습니다.")
 
 
+def paragraphize(text: str, per: int = 2) -> str:
+    """줄바꿈이 하나도 없는 3문장 이상 답변을 per문장씩 문단으로 나눈다. 이미 줄을 나눴으면 그대로 둔다."""
+    text = text.strip()
+    if "\n" in text:
+        return text
+    sentences = re.split(r"(?<=[.!?])\s+", text)
+    if len(sentences) < 3:
+        return text
+    return "\n\n".join(" ".join(sentences[i:i + per]) for i in range(0, len(sentences), per))
+
+
 def draft_answer(category: str, question: str, history: list[tuple[str, str]],
                  model: str | None = None, effort: str | None = None) -> dict:
     """history: 같은 고객의 이전 (문의, 최종 답변) 목록. 대화 맥락으로만 쓴다."""
@@ -214,6 +227,9 @@ def draft_answer(category: str, question: str, history: list[tuple[str, str]],
     if not (sug in CATEGORIES and sug != category) and other_topic:
         sug = first_sug
     result["suggested_category"] = sug
+
+    # 모델이 문단을 나누지 않고 한 덩어리로 쓴 경우, 서버가 2문장씩 문단으로 나눈다.
+    result["draft"] = paragraphize(result["draft"])
 
     # 다른 카테고리가 맞다고 판단하면, 그 카테고리의 공식 안내 페이지 링크를 서버가 초안에 붙인다.
     # (URL을 모델이 쓰지 않게 해서 존재하지 않는 주소를 막는다)
