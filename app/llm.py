@@ -1,0 +1,245 @@
+"""AI 초안 생성: 카테고리별 정책 문서를 근거로 답변 초안 + 상태 + 근거를 JSON으로 받는다."""
+import json
+import os
+import re
+from pathlib import Path
+
+import openai
+from dotenv import load_dotenv
+
+ROOT = Path(__file__).resolve().parent.parent
+load_dotenv(ROOT / ".env")
+
+MODEL = os.environ.get("OPENAI_MODEL", "")
+SOURCES = json.loads((ROOT / "data" / "sources.json").read_text(encoding="utf-8"))
+
+CATEGORIES = {
+    "cave-update": {
+        "label": "동굴 업데이트",
+        "scope": "신규 기능 '비밀 동굴'의 이용 방법·규칙",
+        "topics": "오픈 일정, 해금 조건, 동굴 지도 획득·보관·소멸, 동굴 드론, 피크민 파견, 탐험·이동 시간, 원주생물 전투·호루라기, "
+                  "평가·보물·보물 도감, 탐험 종료, 전투 후 피크민 휴식(24시간)·밀접도, 알림",
+        "guide": {"title": "비밀 동굴 도움말",
+                  "url": "https://scopelyexplore.helpshift.com/hc/ko/11-pikmin-bloom/faq/2653-secret-cave/"},
+        "rules": """- (일반)/(특별)/(연습) 표시가 붙은 규칙은 지도 종류에 따라 답이 다르다. 문의에서 지도 종류를 알 수 없으면
+  경우를 나눠 답하거나, 그것만으로 답이 정해지지 않으면 status를 "ask_clarify"로 두고 되물을 질문을 쓴다.
+- 'GO' 버튼은 세 가지(파견 출발 / 전투 시작 / 호루라기 후 재공격)다. 어느 GO인지에 따라 답이 다르면 되묻는다.""",
+    },
+    "pikmin4-link": {
+        "label": "Pikmin 4 연동",
+        "topics": "피크민 4 Nintendo Switch 2 Edition 연동 특전(엽서·인형 옷·동굴 지도) 수령, 계획력 포인트, 닌텐도 어카운트 확인·변경, "
+                  "정보 재송신, 국가·연령 제한",
+        "guide": {"title": "\"피크민 4\" 연동 특전 받는 방법 도움말",
+                  "url": "https://scopelyexplore.helpshift.com/hc/ko/11-pikmin-bloom/faq/2629-how-to-receive-the-nintendo-switch-2-edition-dandori-academy-linked-gifts-in-pikmin-bloom/"},
+        "scope": "\"피크민 4 Nintendo Switch 2 Edition\" 연동 특전(엽서·인형 옷·동굴 지도) 수령",
+        "rules": """- 특전을 못 받았다는 문의는 원인이 여러 가지다(어카운트 불일치, 앱 버전, 송신 설정, 통신, 이미 수령).
+  문의만으로 원인을 알 수 없으면 확인 순서를 안내하고, 필요하면 status를 "ask_clarify"로 둔다.
+- 한국 18세 미만 닌텐도 어카운트는 캠페인 대상이 아니다. 나이·국가가 관련될 수 있으면 이를 안내한다.
+- 이미 받은 특전의 재지급, 어카운트 이전·복구 요청은 status를 "needs_review"로 둔다.""",
+    },
+}
+
+
+SECTION_RE = r"^#{2,3} ((?:S|Q|P|PQ)-\d{2}) (.+)$"  # "## S-05 제목" / "### Q-16 제목" / "## P-03" / "### PQ-01"
+
+
+def load_category(cat: str):
+    """카테고리 문서 전체, {섹션 번호: 제목}, [해석] 표시가 있는 섹션 번호 집합."""
+    files = sorted((ROOT / "data" / "policy" / cat).glob("*.md"))
+    docs, titles, interp = [], {}, set()
+    for f in files:
+        text = f.read_text(encoding="utf-8")
+        docs.append(f'<page file="{f.name}">\n{text}\n</page>')
+        titles.update(re.findall(SECTION_RE, text, flags=re.M))
+        parts = re.split(r"^#{2,3} ((?:S|Q|P|PQ)-\d{2}) ", text, flags=re.M)
+        for sec_id, body in zip(parts[1::2], parts[2::2]):
+            body = re.split(r"^# ", body, flags=re.M)[0]  # 다음 큰 제목(# ...) 전까지만
+            if "[해석]" in body:
+                interp.add(sec_id)
+    return "\n\n".join(docs), titles, interp
+
+
+def build_system(cat: str, policy: str) -> str:
+    if cat == ALL:
+        c = {"label": "전체 카테고리", "scope": "모든 카테고리 문서를 함께 보고 다시 찾기",
+             "rules": "\n".join(v["rules"] for v in CATEGORIES.values())}
+    else:
+        c = CATEGORIES[cat]
+    cat_list = "\n".join(f'   - {k}: {v["label"]} — 다루는 주제: {v["topics"]}' for k, v in CATEGORIES.items())
+    return f"""너는 모바일 게임 '피크민 블룸'의 고객센터 상담원을 돕는 답변 초안 작성기다.
+상담원이 고른 카테고리는 '{c["label"]}'({c["scope"]})이다.
+아래 <policy>만 근거로 답변 초안을 쓴다. 상담원이 검토 후 발송한다.
+
+공통 규칙
+1. <policy>에 있는 내용만 쓴다. 없는 내용은 추측하지 않는다.
+   - 문의 주제 자체가 어느 카테고리 문서에도 없으면(예: 계정 비밀번호, 공개되지 않은 드롭률) status를 "out_of_scope"로 두고,
+     초안에는 이 창구에서 안내할 수 없는 내용이라고만 정중하게 쓴다. 다른 창구·방법을 지어내 안내하지 않는다.
+   - 주제는 문서에 있지만 사람의 판단이 필요하면(아래 3번) status를 "needs_review"로 둔다.
+2. 초안을 쓰기 전에 먼저 문의 주제가 아래 카테고리 중 어디에 속하는지 판단해 suggested_category에 넣는다.
+   고객이 고른 카테고리와 상관없이 주제 목록만 보고 판단한다. 지금 받은 <policy>에 없는 주제라도
+   다른 카테고리의 주제 목록에 있으면 그 카테고리 id를 넣는다. 어디에도 없으면 'none'. 카테고리 목록:
+{cat_list}
+   문의가 이 카테고리와 맞지 않으면 답을 지어내지 말고 status를 "needs_review"로 두고, reasons에
+   "카테고리 확인 필요"를 적는다. 초안에는 다른 카테고리의 내용을 추측해 쓰지 말고 링크·URL도 쓰지 않는다
+   (안내 페이지 링크는 시스템이 붙인다). 목록에 없는 카테고리를 안내하지 않는다.
+3. 환불·보상·계정 조치 요구, 강한 불만, 버그 의심, 정책 밖 예외 요청은 status를 "needs_review"로 두고
+   초안에서 어떤 약속도 하지 않는다.
+4. citations에는 답의 근거로 실제로 쓴 섹션 번호만 넣는다. 근거가 없으면 빈 배열.
+5. reasons에는 status가 "needs_review"·"ask_clarify"·"out_of_scope"인 이유만 적는다. status가 "ok"면 빈 배열.
+6. 초안은 고객에게 보내는 존댓말 문장으로, 간결하게 쓴다.
+
+이 카테고리 규칙
+{c["rules"]}
+
+<policy>
+{policy}
+</policy>"""
+
+
+def build_schema(section_ids: list[str]) -> dict:
+    return {
+        "type": "object",
+        "properties": {
+            "suggested_category": {"type": "string", "enum": [*CATEGORIES, "none"]},
+            "found_in_policy": {"type": "boolean",
+                                "description": "<policy> 안에서 문의에 답할 근거를 찾았으면 true"},
+            "draft": {"type": "string", "description": "고객에게 보낼 답변 초안"},
+            "status": {"type": "string", "enum": ["ok", "needs_review", "ask_clarify", "out_of_scope"]},
+            # 근거 번호는 이 카테고리 문서에 실제로 있는 번호 중에서만 고를 수 있다
+            "citations": {"type": "array", "items": {"type": "string", "enum": section_ids}},
+            "reasons": {"type": "array", "items": {"type": "string"},
+                        "description": "needs_review·ask_clarify·out_of_scope인 이유. ok면 빈 배열"},
+            "clarify_question": {"type": "string", "description": "되물을 질문. 없으면 빈 문자열"},
+        },
+        "required": ["suggested_category", "found_in_policy", "draft", "status", "citations", "reasons", "clarify_question"],
+        "additionalProperties": False,
+    }
+
+
+# 카테고리별 시스템 프롬프트·스키마를 미리 만들어 둔다 (같은 앞부분 → 캐시 재사용)
+ALL = "_all"  # 다른 카테고리까지 함께 찾아볼 때 쓰는 '전체 문서' 컨텍스트
+
+LOADED = {}
+for _cat in CATEGORIES:
+    _policy, _titles, _interp = load_category(_cat)
+    LOADED[_cat] = {"system": build_system(_cat, _policy), "titles": _titles, "interp": _interp,
+                    "schema": build_schema(sorted(_titles))}
+
+_all_docs, _all_titles, _all_interp = [], {}, set()
+for _cat in CATEGORIES:
+    _policy, _titles, _interp = load_category(_cat)
+    _all_docs.append(f'<category id="{_cat}">\n{_policy}\n</category>')
+    _all_titles.update(_titles); _all_interp |= _interp
+LOADED[ALL] = {"system": build_system(ALL, "\n\n".join(_all_docs)), "titles": _all_titles,
+               "interp": _all_interp, "schema": build_schema(sorted(_all_titles))}
+
+INTERP_NOTE = "원문 해석에 근거"
+
+
+def category_guide(cat: str) -> str:
+    """카테고리를 잘못 골랐을 때 초안 끝에 서버가 붙이는 고정 안내 문구."""
+    c = CATEGORIES[cat]
+    return (f'추천 질문 카테고리: "{c["label"]}"\n'
+            f'처음 화면에서 "{c["label"]}"을(를) 선택해 다시 문의해 주시거나, 아래 안내 페이지를 확인해 주세요.\n'
+            f'{c["guide"]["title"]}: {c["guide"]["url"]}')
+
+client = openai.OpenAI()  # OPENAI_API_KEY를 .env에서 읽음
+
+
+class DraftError(Exception):
+    """초안 생성 실패 (관리자 화면에 사유 표시)."""
+
+
+def _call(ctx: dict, messages: list, model: str):
+    try:
+        resp = client.chat.completions.create(
+            model=model,
+            messages=[{"role": "system", "content": ctx["system"]}, *messages],
+            response_format={"type": "json_schema",
+                             "json_schema": {"name": "cs_draft", "strict": True, "schema": ctx["schema"]}},
+        )
+    except openai.AuthenticationError:
+        raise DraftError("API 인증 실패: .env의 OPENAI_API_KEY를 확인하세요.")
+    except openai.RateLimitError:
+        raise DraftError("요청이 많거나 크레딧이 부족합니다.")
+    except openai.APIStatusError as e:
+        raise DraftError(f"API 오류 ({e.status_code})")
+    except openai.APIConnectionError:
+        raise DraftError("API에 연결할 수 없습니다.")
+    msg = resp.choices[0].message
+    if getattr(msg, "refusal", None):
+        raise DraftError("모델이 답변을 거절했습니다. 직접 작성해 주세요.")
+    try:
+        return json.loads(msg.content or ""), resp.usage
+    except json.JSONDecodeError:
+        raise DraftError("응답 형식을 해석하지 못했습니다.")
+
+
+def draft_answer(category: str, question: str, history: list[tuple[str, str]],
+                 model: str | None = None) -> dict:
+    """history: 같은 고객의 이전 (문의, 최종 답변) 목록. 대화 맥락으로만 쓴다."""
+    model = model or MODEL
+    if not model:
+        raise DraftError(".env에 OPENAI_MODEL을 설정하세요.")
+    messages = []
+    for q, a in history[-5:]:
+        messages += [{"role": "user", "content": f"<inquiry>\n{q}\n</inquiry>"},
+                     {"role": "assistant", "content": a}]
+    messages.append({"role": "user", "content": f"<inquiry>\n{question}\n</inquiry>"})
+
+    # 1차: 고객이 고른 카테고리 문서만
+    ctx = LOADED[category]
+    result, usage = _call(ctx, messages, model)
+    usages = [usage]
+    first_sug = result.get("suggested_category")
+
+    # 2차: 다른 카테고리 주제이거나, 고른 문서에서 답을 못 찾았으면 전체 문서로 다시 찾기
+    result["fallback"] = None
+    other_topic = first_sug in CATEGORIES and first_sug != category
+    if other_topic or not result.get("found_in_policy", True):
+        second, usage2 = _call(LOADED[ALL], messages, model)
+        usages.append(usage2)
+        reason = "다른 카테고리 주제" if other_topic else "고른 카테고리 문서에 답 없음"
+        if second.get("found_in_policy"):
+            result, ctx = second, LOADED[ALL]
+            result["fallback"] = {"used": True, "reason": reason}
+        else:
+            result["fallback"] = {"used": False, "reason": reason + " → 전체 문서에서도 못 찾음"}
+            if not other_topic:  # 어느 문서에도 없는 주제 → 서버가 범위 밖으로 확정
+                result["status"] = "out_of_scope"
+
+    # 추천 카테고리: 1차·2차 중 고른 카테고리와 다르다고 본 판단이 있으면 그것을 쓴다
+    sug = result.get("suggested_category")
+    if not (sug in CATEGORIES and sug != category) and other_topic:
+        sug = first_sug
+    result["suggested_category"] = sug
+
+    # 다른 카테고리가 맞다고 판단하면, 그 카테고리의 공식 안내 페이지 링크를 서버가 초안에 붙인다.
+    # (URL을 모델이 쓰지 않게 해서 존재하지 않는 주소를 막는다)
+    result["redirect"] = None
+    if sug in CATEGORIES and sug != category:
+        g = CATEGORIES[sug]["guide"]
+        result["redirect"] = {"from": category, "to": sug, "label": CATEGORIES[sug]["label"], **g}
+        result["draft"] = (result["draft"].rstrip() + "\n\n" + category_guide(sug))
+
+    # '원문 해석' 표시는 모델이 아니라 서버가 판정한다:
+    # 인용한 섹션 중 [해석] 표시가 있는 섹션이 있을 때만 붙인다.
+    result["reasons"] = [x for x in result["reasons"] if "해석" not in x]
+    result["interpretation"] = [c for c in result["citations"] if c in ctx["interp"]]
+    if result["interpretation"]:
+        result["reasons"].append(f"{INTERP_NOTE} ({', '.join(result['interpretation'])})")
+
+    # enum으로 막았지만, 혹시 모를 형식 오류에 대비해 근거 번호 실재 여부를 표시
+    result["sources"] = [
+        {"id": c, "title": ctx["titles"].get(c, ""), "url": SOURCES.get(c, ""),
+         "valid": c in ctx["titles"]}
+        for c in result.get("citations", [])
+    ]
+    result["usage"] = {  # 2차 호출이 있으면 합산
+        "input": sum(u.prompt_tokens for u in usages),
+        "cache_read": sum(getattr(u.prompt_tokens_details, "cached_tokens", 0) or 0 for u in usages),
+        "output": sum(u.completion_tokens for u in usages),
+        "calls": len(usages),
+    }
+    result["model"] = model
+    return result
