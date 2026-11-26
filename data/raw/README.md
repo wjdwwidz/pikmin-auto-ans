@@ -4,3 +4,13 @@ FAQ·공지 원문을 직접 저장해 두는 폴더입니다. `.gitignore`로 �
 
 - 도움말 FAQ: https://scopelyexplore.helpshift.com/hc/ko/11-pikmin-bloom/faq/2653-secret-cave/ → `faq.txt`
 - 업데이트 공지: https://pikminbloom.com/ko/news/nov26-secretcaves-update → `news.txt`
+
+## 저장 규칙: 날짜를 남긴다
+공지는 올라온 뒤에도 내용이 바뀌므로, 언제 받은 원문인지 알 수 있게 저장한다.
+
+- 파일 이름: `<원문 종류>-<페이지 이름>_<받은 날짜 YYYY-MM-DD>.<확장자>`
+  - 예) `news-dec26-holidayevent_2026-11-27.html`, `faq-2653-secret-cave_2026-12-01.txt`
+- 같은 페이지를 다시 받으면 덮어쓰지 않고 새 날짜로 하나 더 저장한다 → 이전 본과 비교(diff)해 바뀐 부분만 반영.
+- 요약 문서(`data/policy/<카테고리>/*.md`) 머리말에 기준 원문의 날짜를 `checked: YYYY-MM-DD`로 적는다.
+  원문을 다시 확인해 요약을 고쳤으면 이 날짜도 바꾼다.
+- 날짜는 한국 시간 기준.
