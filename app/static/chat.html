@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>피크민 블룸 물어보세요!</title>
+<title>Pikmin Bloom 소식을 물어보세요!</title>
 <style>
   * { box-sizing: border-box; }
   button, textarea { font-family:inherit; }  /* 버튼·입력창도 같은 폰트 */
@@ -47,7 +47,7 @@
 </head>
 <body>
 <div class="wrap">
-  <header><div>피크민 블룸 물어보세요!<small id="sub">담당자가 확인한 뒤 답변을 드려요</small></div>
+  <header><div>Pikmin Bloom 소식을 물어보세요!<small id="sub">담당자가 확인한 뒤 답변을 드려요</small></div>
     <button type="button" class="new" id="newChat">새 대화</button></header>
   <div id="log"></div>
   <div class="restartbar" id="restartbar" hidden><button type="button" class="restart" id="restart">↺ 새 대화 시작하기</button></div>
@@ -93,7 +93,7 @@ const picker = (text, k) => `
       `<button class="cat ${c.id === category ? "on" : ""}" data-id="${c.id}">${esc(c.label)}</button>`).join("")}</div></div>`;
 
 function render() {
-  const intro = picker("안녕하세요! 어떤 내용이 궁금하신가요?", "intro");
+  const intro = picker("안녕하세요! 어떤 내용이 궁금하신가요?\n이번달 업데이트 목록이에요!", "intro");
   const noticeAt = (n) => notices.filter(x => x.at === n)
     .map(x => x.picker ? picker(x.picker, `p${x.k}`)
                        : `<div class="msg bot" data-k="n${x.k}">${esc(noticeText(x.category))}</div>`).join("");
@@ -163,7 +163,7 @@ function alertMsg(t) { $("#log").insertAdjacentHTML("beforeend", `<div class="ms
 (async () => {
   cats = await (await fetch("/api/categories")).json();
   mode = (await (await fetch("/api/config")).json()).answer_mode;
-  if (mode === "auto") $("#sub").textContent = "궁금한 점을 물어보시면 바로 답변해 드려요";
+  if (mode === "auto") $("#sub").textContent = "피크민 공지사항을 기반으로 답변해드려요🌱";
   render(); await refresh();
   // 다시 들어왔는데 이전 대화가 있으면, 카테고리를 다시 고를 수 있게 맨 아래에 선택 말풍선을 한 번 더 보낸다
   if (items.length) {
