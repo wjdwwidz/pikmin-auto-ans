@@ -15,7 +15,7 @@
   button.new { flex:none; border:1px solid rgba(255,255,255,.7); background:transparent; color:#fff; border-radius:999px; padding:5px 11px; font-size:12px; cursor:pointer; }
   button.new:hover { background:rgba(255,255,255,.15); }
   /* 입력창 바로 위에 붙어 있는 '새 대화 시작하기' 버튼 (대화가 있을 때만 보임) */
-  .restartbar { display:flex; justify-content:center; padding:8px 10px 0; border-top:1px solid #e3e3e3; }
+  .restartbar { display:flex; justify-content:center; gap:8px; padding:8px 10px 0; border-top:1px solid #e3e3e3; }
   .restartbar[hidden] { display:none; }
   .restartbar + form { border-top:0; }
   .restart { border:1px dashed #2fae5f; background:#f4fbf6; color:#1f7a44;
@@ -50,7 +50,7 @@
   <header><div>Pikmin Bloom 소식을 물어보세요!<small id="sub">담당자가 확인한 뒤 답변을 드려요</small></div>
     <button type="button" class="new" id="newChat">새 대화</button></header>
   <div id="log"></div>
-  <div class="restartbar" id="restartbar" hidden><button type="button" class="restart" id="restart">↺ 새 대화 시작하기</button></div>
+  <div class="restartbar" id="restartbar" hidden><button type="button" class="restart" id="repick">☰ 카테고리 다시 고르기</button><button type="button" class="restart" id="restart">↺ 새 대화 시작하기</button></div>
   <form id="f">
     <textarea id="q" placeholder="먼저 위에서 문의 종류를 골라 주세요" disabled></textarea>
     <button class="send" id="send" disabled>보내기</button>
@@ -158,6 +158,14 @@ function startNewChat() {
 }
 $("#newChat").onclick = startNewChat;
 $("#restart").onclick = startNewChat;
+// 대화는 이어 가면서 카테고리만 다시 고르기: 카테고리 버튼이 든 안내 말풍선을 대화 끝에 띄운다
+$("#repick").onclick = () => {
+  const last = notices[notices.length - 1];
+  if (!(last && last.picker && last.at === items.length))  // 방금 띄운 선택 말풍선이 있으면 또 띄우지 않는다
+    notices.push({at: items.length, picker: "궁금한 내용의 종류를 다시 골라 주세요.", k: notices.length});
+  render();
+  $("#log").scrollTop = $("#log").scrollHeight;
+};
 function alertMsg(t) { $("#log").insertAdjacentHTML("beforeend", `<div class="msg bot wait pop">${esc(t)}</div>`); }
 
 (async () => {
