@@ -10,6 +10,8 @@
 - PR 제목은 타입 접두어로 시작: `feat:` / `fix:` / `refactor:` / `docs:` 등 (스쿼시 병합 시 dev 커밋 제목이 됨).
 - PR 설명은 간결하게: `## 변경 사항`(불릿) + `## 확인`(무엇을 어떻게 확인했는지).
 - `dev → main` 병합은 시연·제출 직전에 사용자가 요청할 때만.
+- `dev → main`은 **merge commit("Create a merge commit")으로 병합한다. 스쿼시 금지.** 스쿼시하면 main·dev 기록이 끊겨 다음 dev → main PR이 충돌한다(#20, #31 때 발생 → #32, #36으로 복구).
+- main에는 항상 dev를 거쳐서만 반영한다. feat 브랜치나 cherry-pick 브랜치를 main에 직접 PR하지 않는다.
 - 커밋·푸시·PR·병합은 사용자가 요청한 범위에서만 한다.
 
 ## 저장소에 올리지 않는 것 (.gitignore)
