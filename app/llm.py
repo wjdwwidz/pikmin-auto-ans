@@ -55,6 +55,25 @@ CATEGORIES = {
         "rules": """- 커뮤니티 데이는 날짜(12/12~13)만 공지됐다. 세부 내용(보너스·이벤트 꽃 등)을 물으면 아직 공개되지 않았다고 답한다.
 - 빅 플라워가 어떤 꽃으로 필지는 '가능성'이다. 확정이나 확률을 말하지 않는다.""",
     },
+    "partywalk-kobe": {
+        "label": "Pikmin Bloom Journey 고베",
+        "thumbnail": "https://lh3.googleusercontent.com/rCrjLRHKq22hlqQzHPEGZwTQxqGleVtfnQzvpWfotqNBA-z2mx-mhSvkFs9p1JwRKXe4hq0-2JAXuth1rV53ddfvvrrIwg6fd0JPviq50UM=w800-e365",
+        "scope": "Pikmin Bloom Journey 2026 고베(라이브 이벤트·온라인 Challenge Anywhere)와 사전 이벤트(공식 산책 파티·큰 축제 버섯) 일정·티켓·보상",
+        "topics": "공식 산책 파티 기간·등록 방법·보상(파랑 수국 꽃잎 30개)·동시 참가 한도 제외, "
+                  "큰 축제 버섯 미리 체험(기간·무료 전투 차감·재충전 티켓·참가자 수 표시), 이벤트 한정 풍선, 피크민 바이저, "
+                  "라이브 이벤트와 온라인 이벤트 차이, 티켓 가격·구매 방법·판매 기간·환불·일시 변경, 임무 보상(배지·로제트·선물 스티커), "
+                  "스페셜 스폿·축제 버섯·티켓 효과, 메리켄 파크 굿즈, 종료 후 못 받은 엽서·로제트 받기",
+        "guide": {"title": "Pikmin Bloom Journey 2026 고베 참가 안내",
+                  "url": "https://pikminbloom.com/ko/pikmin-journey-2026-kobe"},
+        "rules": """- 산책 파티 기간은 UTC 기준(한국 시간 11/26 10:00~11/29 23:59), 큰 축제 버섯은 한국 시간 기준(11/25 9:00~11/26 23:59)이다. 시간대를 밝혀 답한다.
+- 큰 축제 버섯 미리 체험은 11/26에 끝났다. 오늘 날짜가 지났으면 종료됐다고 답한다.
+- 문서는 세 개다: 산책 파티 공지(K-), 참가 안내 페이지(KJ-), Challenge Anywhere 공지(CA-). 온라인 이벤트 세부(축제 버섯 출현 방식·시간대, 엽서 종류, 풍선 수령 기한)는 CA-로 답한다.
+- 이벤트 날짜를 한국 시간이라고 바꿔 말하지 않는다. 원문 기준(현지 시간/UTC)을 그대로 쓰고, UTC는 문서에 적힌 한국 시간 환산을 덧붙인다.
+- "어떻게"를 물으면 문의 문장을 되풀이하지 말고 방법·조건(필요한 티켓, 시간대, 표시되는 곳)을 답한다.
+- 라이브 이벤트(현장, 11/21~22)와 온라인 이벤트(Challenge Anywhere, 11/27~29)를 섞지 않는다. 어느 쪽인지 모호하면 둘을 구분해 안내하거나 status를 "ask_clarify"로 둔다.
+- 라이브 이벤트는 종료됐다. 지금 할 수 있는 것은 종료 후 보상 받기(KJ-05)뿐이다.
+- 보상 미지급, 결제·환불 요청은 status를 "needs_review"로 둔다.""",
+    },
     "holiday-event": {
         "label": "홀리데이 이벤트",
         "thumbnail": "https://lh3.googleusercontent.com/gSUglfgOMqw8FW08AqPS-ozCcqIQCQifRir43-xaoEjfY1rFuicjHlXrJvS1Ip5TkQxVnY5wFFZVT9tkFi2eXkIKtu8XCiU4cJA7sBQ5BA=w800-e365",
