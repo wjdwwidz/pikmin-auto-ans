@@ -31,7 +31,7 @@ checked: 2026-11-27
 ## K-03 Challenge Anywhere 참가 준비
 - 이벤트 한정 풍선을 Mii에게 쥐여 줄 수 있다. 풍선은 Challenge Anywhere 티켓에 포함.
 - 피크민 바이저는 숍에서 구할 수 있다.
-- 티켓 가격·구매 방법·Challenge Anywhere 세부 내용은 이 공지에 없다.
+- 티켓 가격·구매 방법·Challenge Anywhere 세부 내용은 참가 안내 페이지(KJ-01·KJ-02)에 있다.
 
 ## K-04 주의 사항
 - 주변을 잘 살피고 현지 법규를 지킨다.
