@@ -31,15 +31,18 @@
 #### < 카테고리 선택 >
 카테고리는 공식 [뉴스 및 이벤트 소개](https://pikminbloom.com/ko/news) 목록의 공지를 기준으로 만듭니다. 공지 하나가 카테고리 하나가 되고, 그 공지와 관련 FAQ가 해당 카테고리의 근거 문서가 됩니다.
 
-<img src="docs/images/news-list.png" height="360">
-
-- 공식 [뉴스 및 이벤트 소개](https://pikminbloom.com/ko/news) 목록
-
-
-
-
-<img src="docs/images/category-picker.png" height="300">
-- 챗봇의 카테고리 선택 화면
+<table>
+<tr>
+<th>공식 <a href="https://pikminbloom.com/ko/news">뉴스 및 이벤트 소개</a> 목록</th>
+<th></th>
+<th>챗봇의 카테고리 선택 화면</th>
+</tr>
+<tr>
+<td align="center"><img src="docs/images/news-list.png" height="420"></td>
+<td align="center"><b>→</b></td>
+<td align="center"><img src="docs/images/category-picker.png" height="420"></td>
+</tr>
+</table>
 
 
 AI의 내부 판단(상태, 근거 번호)은 고객에게 보이지 않습니다.
@@ -93,19 +96,19 @@ make start        # http://127.0.0.1:8000 (포트 변경: make start PORT=8001)
 
 ## 답변 평가
 
-예상 문의 케이스와 각 문의의 기대 답변·근거로 정답 세트(`eval/questions.md`)를 만들고, 스크립트로 자동 채점합니다.
+예상 문의 30개와 각 문의의 기대 처리 방식·답변 요지·근거 섹션을 미리 정해 둔 **정답 세트**(`eval/questions.md`)를 만들고, AI 답변을 이것과 비교해 자동 채점합니다.
 
 ```bash
 make eval MODELS=gpt-4.1-mini,gpt-5-mini JUDGE=gpt-4.1
 ```
 
-| 항목 | 채점 기준 |
+| 항목 | 무엇을 보나 |
 |---|---|
-| 상태 | 기대 status와 일치하는가 |
-| 근거실재 | 존재하지 않는 근거 번호를 쓰지 않았는가 |
-| 정답근거 | 정답 근거 섹션을 포함했는가 |
-| 해석표시 | '원문 해석' 표시를 맞게 썼는가 |
-| 내용 | 기대 답변의 요지와 사실관계가 맞는가 (LLM judge: gpt-4.1) |
+| 상태 | 바로 답변 / 관리자 검토 / 되묻기 / 관련 없음 중 기대한 처리 방식을 골랐는가 |
+| 근거실재 | 근거로 든 문서 섹션 번호가 실제로 있는 번호인가 (지어내지 않았는가) |
+| 정답근거 | 정답 세트에 적힌 근거 섹션을 빠뜨리지 않았는가 |
+| 해석표시 | 원문이 아닌 운영 해석 섹션을 썼을 때 "원문 해석에 근거"라고 밝혔는가 |
+| 내용 | 답변 요지와 사실이 기대 답변과 맞는가 (gpt-4.1이 채점) |
 
 ### 결과 요약
 
