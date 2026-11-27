@@ -1,0 +1,102 @@
+<mxfile host="app.diagrams.net">
+  <diagram name="서버 구조 (배포)" id="arch">
+    <mxGraphModel dx="1201" dy="730" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1700" pageHeight="960" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="title" parent="1" style="text;html=1;fontSize=20;align=left;verticalAlign=middle;" value="&lt;b&gt;피크민 블룸 &#39;비밀 동굴&#39; 문의 챗봇 — 배포 아키텍처 (Railway)&lt;/b&gt;" vertex="1">
+          <mxGeometry height="40" width="800" x="40" y="20" as="geometry" />
+        </mxCell>
+
+        <!-- 클라이언트 -->
+        <mxCell id="clients" parent="1" style="swimlane;html=1;fillColor=#f5f5f5;strokeColor=#666666;fontStyle=1;startSize=30;" value="client" vertex="1">
+          <mxGeometry height="440" width="260" x="40" y="300" as="geometry" />
+        </mxCell>
+        <mxCell id="chat" parent="clients" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;" value="&lt;b&gt;고객 화면&lt;/b&gt;&lt;br&gt;/&lt;br&gt;&lt;font color=&quot;#666666&quot;&gt;카테고리 선택 → 질문&lt;br&gt;답변 올 때까지 polling&lt;br&gt;session id: localStorage&lt;/font&gt;" vertex="1">
+          <mxGeometry height="140" width="220" x="20" y="50" as="geometry" />
+        </mxCell>
+        <mxCell id="admin" parent="clients" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" value="&lt;b&gt;관리자 화면&lt;/b&gt;&lt;br&gt;/admin&lt;br&gt;&lt;font color=&quot;#666666&quot;&gt;보낸 답변 사후 점검&lt;br&gt;AI 판단 · 근거 · 토큰 조회&lt;br&gt;로그인: 쿠키&lt;/font&gt;" vertex="1">
+          <mxGeometry height="140" width="220" x="20" y="260" as="geometry" />
+        </mxCell>
+
+        <!-- Railway 프로젝트 -->
+        <mxCell id="railway" parent="1" style="swimlane;html=1;dashed=0;fillColor=none;strokeColor=#4527a0;strokeWidth=4;fontColor=#4527a0;fontStyle=1;fontSize=16;startSize=34;rounded=1;" value="Railway 프로젝트" vertex="1">
+          <mxGeometry height="780" width="980" x="370" y="80" as="geometry" />
+        </mxCell>
+
+        <!-- ① 웹 서비스 -->
+        <mxCell id="server" parent="railway" style="swimlane;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontStyle=1;startSize=30;" value="① 웹 서비스 — FastAPI (uvicorn)" vertex="1">
+          <mxGeometry height="680" width="700" x="20" y="60" as="geometry" />
+        </mxCell>
+        <mxCell id="docs" parent="server" style="shape=document;whiteSpace=wrap;html=1;boundedLbl=1;size=0.15;fillColor=#f5f5f5;strokeColor=#666666;" value="&lt;b&gt;정책 문서 (배포 코드에 포함, 시작 시 로드)&lt;/b&gt;&lt;br&gt;&lt;div style=&quot;text-align:left&quot;&gt;data/policy/&lt;br&gt;&amp;nbsp; cave-update · pikmin4-link&lt;br&gt;&amp;nbsp; flower-forecast · holiday-event&lt;br&gt;data/sources.json  섹션 → 원문 URL&lt;/div&gt;" vertex="1">
+          <mxGeometry height="130" width="370" x="310" y="45" as="geometry" />
+        </mxCell>
+        <mxCell id="api" parent="server" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#d6b656;" value="&lt;b&gt;server.py — API&lt;/b&gt;&lt;br&gt;&lt;div style=&quot;text-align:left&quot;&gt;GET / , /admin  화면&lt;br&gt;GET /api/categories&lt;br&gt;POST /api/inquiries  문의 등록&lt;br&gt;GET /api/inquiries  내 문의·답변&lt;br&gt;POST /api/admin/login&lt;br&gt;GET /api/admin/inquiries&lt;/div&gt;" vertex="1">
+          <mxGeometry height="170" width="260" x="20" y="190" as="geometry" />
+        </mxCell>
+        <mxCell id="llm" parent="server" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#d6b656;" value="&lt;b&gt;llm.py — 답변 생성&lt;/b&gt;&lt;br&gt;&lt;div style=&quot;text-align:left&quot;&gt;① 고른 카테고리 문서 + 같은 카테고리 최근 대화 5개&lt;br&gt;② JSON 스키마 응답&lt;br&gt;&amp;nbsp;&amp;nbsp;&amp;nbsp;status · 근거(enum: 실제 섹션만) · 추천 카테고리 · 답변&lt;br&gt;③ 답 못 찾으면 전체 문서로 2차 찾기&lt;br&gt;&amp;nbsp;&amp;nbsp;&amp;nbsp;그래도 없으면 out_of_scope&lt;br&gt;④ 서버 후처리: 공식 링크·카테고리 안내 부착,&lt;br&gt;&amp;nbsp;&amp;nbsp;&amp;nbsp;&#39;원문 해석&#39; 표시 판정, 문단 나누기&lt;/div&gt;" vertex="1">
+          <mxGeometry height="220" width="370" x="310" y="235" as="geometry" />
+        </mxCell>
+        <mxCell id="bg" parent="server" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#d6b656;" value="&lt;b&gt;run_draft (BackgroundTasks)&lt;/b&gt;&lt;br&gt;&lt;font color=&quot;#666666&quot;&gt;문의 등록은 바로 응답, 답변은 뒤에서 생성&lt;br&gt;관리자 승인 없이 바로 전송 (auto)&lt;br&gt;실패·빈 초안이면 안내 문구로 응답&lt;/font&gt;" vertex="1">
+          <mxGeometry height="110" width="260" x="20" y="400" as="geometry" />
+        </mxCell>
+        <mxCell id="db" parent="server" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#d6b656;" value="&lt;b&gt;db.py — DB 접근 (SQL 실행)&lt;/b&gt;&lt;br&gt;&lt;font color=&quot;#666666&quot;&gt;create · set_draft · approve · by_session · all_for_admin&lt;/font&gt;" vertex="1">
+          <mxGeometry height="80" width="370" x="310" y="520" as="geometry" />
+        </mxCell>
+        <mxCell id="vars" parent="server" style="shape=note;whiteSpace=wrap;html=1;size=14;fillColor=#fff9e6;strokeColor=#d6b656;fontSize=11;align=left;spacingLeft=8;" value="&lt;b&gt;Railway Variables&lt;/b&gt;&lt;br&gt;OPENAI_API_KEY · ADMIN_PASSWORD&lt;br&gt;OPENAI_MODEL = gpt-4.1-mini&lt;br&gt;ANSWER_MODE = auto&lt;br&gt;DATABASE_URL → ② PostgreSQL&lt;br&gt;시작: uvicorn app.server:app --port $PORT" vertex="1">
+          <mxGeometry height="120" width="260" x="20" y="540" as="geometry" />
+        </mxCell>
+
+        <!-- ② PostgreSQL 서비스 -->
+        <mxCell id="pg" parent="railway" style="shape=cylinder3;whiteSpace=wrap;html=1;boundedLbl=1;size=15;fillColor=#f8cecc;strokeColor=#b85450;fontSize=11;" value="&lt;b&gt;② PostgreSQL&lt;/b&gt;&lt;br&gt;&lt;font color=&quot;#666666&quot;&gt;inquiries 테이블&lt;br&gt;질문 · state · ai_result&lt;br&gt;ai_status · 최종 답변&lt;br&gt;answered_by(ai/admin)&lt;br&gt;&lt;br&gt;state: drafting → answered&lt;/font&gt;" vertex="1">
+          <mxGeometry height="170" width="170" x="795" y="555" as="geometry" />
+        </mxCell>
+
+        <!-- 외부 -->
+        <mxCell id="openai" parent="1" style="shape=cloud;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;" value="&lt;b&gt;OpenAI API&lt;/b&gt;&lt;br&gt;gpt-4.1-mini&lt;br&gt;&lt;font color=&quot;#666666&quot;&gt;Structured Outputs&lt;/font&gt;" vertex="1">
+          <mxGeometry height="130" width="220" x="1400" y="400" as="geometry" />
+        </mxCell>
+        <mxCell id="github" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#eeeeee;strokeColor=#333333;" value="&lt;b&gt;GitHub 저장소&lt;/b&gt;&lt;br&gt;&lt;font color=&quot;#666666&quot;&gt;feat/* → dev (PR, 스쿼시)&lt;br&gt;dev → main (시연·제출 시)&lt;/font&gt;" vertex="1">
+          <mxGeometry height="90" width="220" x="1400" y="770" as="geometry" />
+        </mxCell>
+
+        <!-- 연결선 -->
+        <mxCell id="e1" edge="1" parent="1" source="chat" target="api" style="endArrow=classic;startArrow=classic;html=1;rounded=0;fontSize=11;" value="HTTPS&lt;br&gt;질문 등록 / 답변 조회">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e2" edge="1" parent="1" source="admin" target="api" style="endArrow=classic;startArrow=classic;html=1;rounded=0;fontSize=11;" value="HTTPS&lt;br&gt;답변 기록 조회">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e3" edge="1" parent="1" source="api" target="bg" style="endArrow=classic;html=1;rounded=0;fontSize=11;" value="bg.add_task">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e4" edge="1" parent="1" source="bg" target="llm" style="endArrow=classic;html=1;rounded=0;fontSize=11;" value="draft_answer()">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e5" edge="1" parent="1" source="bg" target="db" style="endArrow=classic;html=1;rounded=0;fontSize=11;" value="답변 저장 · 전송 처리">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e9" edge="1" parent="1" source="api" target="db" style="endArrow=classic;html=1;rounded=0;fontSize=11;exitX=1;exitY=0.85;" value="조회">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e8" edge="1" parent="1" source="docs" target="llm" style="endArrow=classic;html=1;rounded=0;fontSize=11;dashed=1;" value="문서 · 섹션 목록">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e6" edge="1" parent="1" source="llm" target="openai" style="endArrow=classic;startArrow=classic;html=1;rounded=0;fontSize=11;" value="HTTPS · 최대 2회 호출">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e7" edge="1" parent="1" source="db" target="pg" style="endArrow=classic;startArrow=classic;html=1;rounded=0;fontSize=11;" value="SQL">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e10" edge="1" parent="1" source="github" target="server" style="endArrow=classic;html=1;rounded=0;fontSize=11;dashed=0;strokeColor=#4527a0;strokeWidth=2;fontColor=#4527a0;exitX=0.5;exitY=1;entryX=0.5;entryY=1;" value="main 머지 시 자동 배포">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1510" y="910" />
+              <mxPoint x="740" y="910" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>
