@@ -1,21 +1,53 @@
-# 🌱 피크민 블룸 업데이트 QnA 챗봇 
+# 🌱 Pikmin Bloom QnA 챗봇 
 
-이벤트 및 신규 기능이 출시되면 여러 공지를 직접 찾아봐야 합니다. 이 챗봇은 공식 공지와 FAQ를 근거로 문의에 답해줍니다.
- 관리자는 AI가 어떤 근거로 답했는지 admin 에서 확인할 수 있습니다.
+#### Pikmin bloom 누구나 쉽게 즐기자 ! 🎵
 
-- **고객 화면**: 문의 카테고리를 고르고 질문하면 답변을 받습니다. AI의 내부 판단(상태, 근거 번호)은 고객에게 보이지 않습니다.
-- **관리자 화면**: 문의마다 AI 판단(`status`), 근거 문서, 고객에게 보낸 답변, 토큰 사용량을 봅니다.
-- **답변 모드(`ANSWER_MODE`)**: `auto`는 AI 답변을 바로 보내고, `review`는 관리자가 승인한 뒤에 보냅니다.
+지역 오프라인 활동 기반으로 플레이하는 pikmin bloom 은 닌텐도의 Pikmin 시리즈에서 출발했습니다. 
+
+신규 이벤트는 어플 내 공지사항, Pikmin bloom 공식 뉴스 페이지와 Pikmin Bloom Help Center 등에서 정보를 찾을 수 있는데요,
+이렇게 각자 다른 사이트로 하이퍼링크를 타고 들어가야 하는 경우가 많았습니다. 
+
+![alt text](image.png)
+![alt text](image-1.png)
+
+
+그래서 흩어져있는 공식 공지들과 FAQ를 근거로 문의에 답해주는 챗봇을 만들었습니다 !
+
+
 
 > Nintendo, Niantic의 공식 서비스와 관계가 없습니다.
 
-## 화면
+## 구성
+### 1. 고객 화면
+문의할 카테고리를 고르고 질문하면 답변을 받는 화면입니다. 
 
-**고객 화면**: 카테고리 선택 → 질문 → 답변
+초기 진입시 카테고리 선택 → 질문 → 답변 순서로 진행됩니다.
 
-<img src="docs/images/chat-flow.png" width="360">
+<table>
+<tr>
+<td align="center"><img src="docs/images/news-list.png" width="420"></td>
+<td align="center"><img src="docs/images/chat-flow.png" width="360"></td>
+</tr>
+<tr>
+<td align="center">공식 <a href="https://pikminbloom.com/ko/news">뉴스 및 이벤트 소개</a> 목록</td>
+<td align="center">챗봇의 카테고리 선택 화면</td>
+</tr>
+</table>
 
-**관리자 화면 (review 모드)**: AI 초안과 판단(`status`), 근거 섹션과 원문 링크를 확인하고, 답변을 고쳐 승인하거나 초안을 다시 만듭니다. auto 모드에서는 같은 화면을 보낸 답변을 사후 점검하는 데 씁니다.
+카테고리는 공식 [뉴스 및 이벤트 소개](https://pikminbloom.com/ko/news) 목록의 공지를 기준으로 만듭니다. 공지 하나가 카테고리 하나가 되고, 그 공지와 관련 FAQ가 해당 카테고리의 근거 문서가 됩니다.
+
+AI의 내부 판단(상태, 근거 번호)은 고객에게 보이지 않습니다.
+
+### 2. 관리자 화면 (review 모드)
+관리자 화면에서 문의마다 AI 판단 상태, 근거 문서, 고객에게 보낸 답변, 토큰 사용량을 볼 수 있습니다.
+
+- 답변 모드(`ANSWER_MODE`): 
+  - `auto`모드는 AI 답변을 바로 보내고 관리자 화면에서 답변을 검증할 수 있습니다.
+  - `review`모드는 관리자가 AI답변을 검토, 승인한 뒤에 고객에게 전송합니다.
+
+
+- AI 초안과 판단(`status`), 근거 섹션과 원문 링크를 확인하고, 답변을 고쳐 승인하거나 초안을 다시 만듭니다.
+
 
 <img src="docs/images/admin.png" width="800">
 
@@ -23,7 +55,7 @@
 
 <img src="docs/images/architecture.png" width="900">
 
-코드 단위의 상세 구조는 [architecture-detail.png](docs/images/architecture-detail.png)에 있습니다. 원본은 `docs/*.drawio`이며 [diagrams.net](https://app.diagrams.net)에서 열 수 있습니다.
+코드 단위의 상세 구조는 [architecture-detail.png](docs/images/architecture-detail.png)에 있습니다.
 
 ## 동작 방식
 
@@ -34,9 +66,9 @@
   → 서버가 후처리
        · 근거 번호: 실제 문서 섹션 목록(enum)에서만 고르게 함
        · 고른 문서에 답이 없으면 → 다른 카테고리 문서에서 한 번 더 찾음
-       · 그래도 없으면 → out_of_scope 처리, 정해진 안내 문구로 응답
+       · 그래도 없으면 → out_of_scope 관련 없는 문의로 판단하여 상태로 처리하고 정해진 안내 문구로 응답
        · 공식 링크와 추천 카테고리 안내는 서버가 붙임 (모델이 URL을 지어내지 않도록)
-  → auto: 바로 전송 / review: 관리자 승인 후 전송
+  → auto: 바로 전송 모드 / review: 관리자 승인 후 전송 모드
 ```
 
 | status | 의미 |
@@ -73,7 +105,7 @@ make start        # http://127.0.0.1:8000 (포트 변경: make start PORT=8001)
 
 ## 평가
 
-예상 문의 30개와 각 문의의 기대 답변·근거로 정답 세트(`eval/questions.md`)를 만들고, 스크립트로 자동 채점합니다.
+예상 문의 케이스와 각 문의의 기대 답변·근거로 정답 세트(`eval/questions.md`)를 만들고, 스크립트로 자동 채점합니다.
 
 ```bash
 make eval MODELS=gpt-4.1-mini,gpt-5-mini JUDGE=gpt-4.1
