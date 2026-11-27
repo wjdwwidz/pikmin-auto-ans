@@ -55,6 +55,19 @@ CATEGORIES = {
         "rules": """- 커뮤니티 데이는 날짜(12/12~13)만 공지됐다. 세부 내용(보너스·이벤트 꽃 등)을 물으면 아직 공개되지 않았다고 답한다.
 - 빅 플라워가 어떤 꽃으로 필지는 '가능성'이다. 확정이나 확률을 말하지 않는다.""",
     },
+    "partywalk-kobe": {
+        "label": "Challenge Anywhere 고베 산책 파티",
+        "thumbnail": "https://lh3.googleusercontent.com/rCrjLRHKq22hlqQzHPEGZwTQxqGleVtfnQzvpWfotqNBA-z2mx-mhSvkFs9p1JwRKXe4hq0-2JAXuth1rV53ddfvvrrIwg6fd0JPviq50UM=w800-e365",
+        "scope": "Challenge Anywhere 고베 사전 이벤트(공식 산책 파티·큰 축제 버섯 미리 체험) 일정·보상",
+        "topics": "공식 산책 파티 기간·등록 방법·보상(파랑 수국 꽃잎 30개)·동시 참가 한도 제외, "
+                  "큰 축제 버섯 미리 체험(기간·무료 전투 차감·재충전 티켓·참가자 수 표시), 이벤트 한정 풍선, 피크민 바이저",
+        "guide": {"title": "Challenge Anywhere 고베 산책 파티 공지",
+                  "url": "https://pikminbloom.com/ko/news/nov26-partywalk-kobe"},
+        "rules": """- 산책 파티 기간은 UTC 기준(한국 시간 11/26 10:00~11/29 23:59), 큰 축제 버섯은 한국 시간 기준(11/25 9:00~11/26 23:59)이다. 시간대를 밝혀 답한다.
+- 큰 축제 버섯 미리 체험은 11/26에 끝났다. 오늘 날짜가 지났으면 종료됐다고 답한다.
+- Challenge Anywhere 본 이벤트의 티켓 가격·구매·세부 내용은 이 공지에 없다. 모른다고 답하고 지어내지 않는다.
+- 보상 미지급, 결제·환불 요청은 status를 "needs_review"로 둔다.""",
+    },
     "holiday-event": {
         "label": "홀리데이 이벤트",
         "thumbnail": "https://lh3.googleusercontent.com/gSUglfgOMqw8FW08AqPS-ozCcqIQCQifRir43-xaoEjfY1rFuicjHlXrJvS1Ip5TkQxVnY5wFFZVT9tkFi2eXkIKtu8XCiU4cJA7sBQ5BA=w800-e365",
