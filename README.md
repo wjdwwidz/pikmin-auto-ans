@@ -11,11 +11,11 @@
 
 ## 화면
 
-| 카테고리 선택 | 답변 |
-|---|---|
-| <img src="docs/images/chat-categories.png" width="300"> | <img src="docs/images/chat-answer.png" width="300"> |
+**고객 화면**: 카테고리 선택 → 질문 → 답변
 
-**관리자 화면 (auto 모드)**: AI 판단, 근거 섹션과 원문 링크, 보낸 답변, 모델과 토큰 사용량
+<img src="docs/images/chat-flow.png" width="360">
+
+**관리자 화면 (review 모드)**: AI 초안과 판단(`status`), 근거 섹션과 원문 링크를 확인하고, 답변을 고쳐 승인하거나 초안을 다시 만듭니다. auto 모드에서는 같은 화면을 보낸 답변을 사후 점검하는 데 씁니다.
 
 <img src="docs/images/admin.png" width="800">
 
