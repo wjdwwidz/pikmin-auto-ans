@@ -36,6 +36,24 @@
   .err { color:#c0392b; font-size:13px; }
   .filter { display:flex; gap:6px; margin-bottom:8px; }
   .filter button { padding:5px 10px; font-size:12px; }
+  .tabs { display:flex; gap:6px; margin-bottom:14px; }
+  .tabs button.on { background:#222; color:#fff; }
+  .filter button.on { background:#222; color:#fff; }
+  /* 평가 결과 */
+  .runs { display:flex; flex-wrap:wrap; gap:6px 14px; font-size:13px; margin-bottom:10px; }
+  .runs label { cursor:pointer; }
+  .egrid { display:grid; grid-template-columns: 300px 1fr; gap:16px; align-items:start; }
+  .item .marks { float:right; font-size:11px; color:#c0392b; }
+  .expect { display:grid; grid-template-columns: 110px 1fr; gap:4px 10px; font-size:14px; background:#f3f3f3; border-radius:8px; padding:10px; }
+  .expect b { color:#555; font-weight:600; }
+  .answers { display:grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap:10px; margin-top:8px; }
+  .ans { border:1px solid var(--line); border-radius:8px; padding:10px; font-size:14px; }
+  .ans h3 { font-size:13px; margin:0 0 6px; }
+  .ans .draft { white-space:pre-wrap; line-height:1.55; margin-top:8px; }
+  .chip { display:inline-block; font-size:11px; padding:1px 6px; border-radius:4px; margin:2px 2px 0 0; background:#eaf6ee; color:var(--ok); }
+  .chip.x { background:#fdecea; color:#c0392b; }
+  .chip.na { background:#eee; color:#888; }
+  .small { font-size:12px; color:#666; }
 </style>
 </head>
 <body>
@@ -46,6 +64,11 @@
 </div>
 
 <main id="app" hidden>
+  <div class="tabs">
+    <button class="sec on" data-tab="inq">문의 검토</button>
+    <button class="sec" data-tab="eval">평가 결과</button>
+  </div>
+  <section id="tab-inq">
   <h1>문의 검토</h1>
   <div class="sub" id="modeinfo">AI 초안을 확인·수정한 뒤 승인하면 고객에게 전송됩니다. 승인 전에는 고객에게 아무것도 보이지 않습니다.</div>
   <div class="grid">
@@ -58,6 +81,24 @@
     </div>
     <div id="detail" class="card"><div class="empty">왼쪽에서 문의를 선택하세요.</div></div>
   </div>
+  </section>
+
+  <section id="tab-eval" hidden>
+  <h1>평가 결과</h1>
+  <div class="sub">make eval 결과를 조회만 하는 화면입니다. 평가 실행은 터미널(make eval), 정답 세트는 eval/questions.md, 판정 기록은 Google 시트에서 합니다.</div>
+  <div class="label">비교할 실행 (같은 문항을 나란히 봅니다)</div>
+  <div class="runs" id="runs"></div>
+  <div class="egrid">
+    <div>
+      <div class="filter" id="efilter">
+        <button class="sec on" data-f="all">전체</button>
+        <button class="sec" data-f="bad">감점 있음</button>
+      </div>
+      <div class="list" id="elist"></div>
+    </div>
+    <div id="edetail" class="card"><div class="empty">왼쪽에서 문항을 선택하세요.</div></div>
+  </div>
+  </section>
 </main>
 <script>
 const $ = (s) => document.querySelector(s);
@@ -83,7 +124,115 @@ $("#lf").onsubmit = async (e) => {
   } catch (err) { if (err.message !== "401") $("#lerr").textContent = err.message; else $("#lerr").textContent = "비밀번호가 틀렸습니다."; }
 };
 
-document.querySelectorAll(".filter button").forEach(b => b.onclick = () => { filter = b.dataset.f; renderList(); });
+document.querySelectorAll("#tab-inq .filter button").forEach(b => b.onclick = () => { filter = b.dataset.f; renderList(); });
+
+// ---------- 탭 ----------
+let tab = "inq";
+document.querySelectorAll(".tabs button").forEach(b => b.onclick = () => {
+  tab = b.dataset.tab;
+  document.querySelectorAll(".tabs button").forEach(x => x.classList.toggle("on", x === b));
+  $("#tab-inq").hidden = tab !== "inq"; $("#tab-eval").hidden = tab !== "eval";
+  if (tab === "eval" && !evalRuns) loadEvalRuns();
+});
+
+// ---------- 평가 결과 (조회 전용) ----------
+const SCORE = { status:"상태", suggest:"추천", cite_valid:"근거실재", cite_hit:"정답근거", interp_ok:"해석표시", content:"내용" };
+let evalRuns = null, evalPicked = [], evalData = {}, evalSel = null, evalFilter = "all";
+
+async function loadEvalRuns() {
+  try { evalRuns = await api("/api/admin/evals"); } catch (e) { if (e.message !== "401") $("#runs").textContent = e.message; return; }
+  if (!evalRuns.length) { $("#runs").innerHTML = `<span class="small">eval/results에 결과가 없습니다. 터미널에서 make eval을 실행하세요.</span>`; return; }
+  // 기본: 가장 최근 실행과, 같은 모델 구성의 바로 이전 실행
+  const first = evalRuns[0], key = first.models.join(",");
+  const prev = evalRuns.slice(1).find(r => r.models.join(",") === key && r.cases === first.cases);
+  evalPicked = prev ? [prev.stamp, first.stamp] : [first.stamp];
+  $("#runs").innerHTML = evalRuns.map(r => `<label><input type="checkbox" value="${esc(r.stamp)}" ${evalPicked.includes(r.stamp) ? "checked" : ""}>
+    ${esc(r.stamp)} <span class="small">· ${r.cases}문항 · ${esc(r.models.join(", "))}${r.judge ? ` · judge ${esc(r.judge)}` : ""}</span></label>`).join("");
+  $("#runs").querySelectorAll("input").forEach(cb => cb.onchange = () => {
+    evalPicked = [...$("#runs").querySelectorAll("input:checked")].map(x => x.value).sort();
+    loadEvalPicked();
+  });
+  loadEvalPicked();
+}
+
+async function loadEvalPicked() {
+  for (const st of evalPicked) if (!evalData[st]) {
+    try { evalData[st] = await api(`/api/admin/evals/${encodeURIComponent(st)}`); } catch (e) { return; }
+  }
+  renderEvalList(); if (evalSel != null) renderEvalDetail();
+}
+
+// 문항 번호 → [{run, model, r}] (선택한 실행 순서 × 모델 순서)
+function evalRowsFor(no) {
+  const out = [];
+  evalPicked.forEach((st, k) => {
+    const d = evalData[st]; if (!d) return;
+    for (const [model, rows] of Object.entries(d.results)) {
+      const r = rows.find(x => x.no === no); if (r) out.push({run: k + 1, stamp: st, model, r});
+    }
+  });
+  return out;
+}
+function evalCases() {
+  const seen = new Map();
+  for (const st of evalPicked) for (const rows of Object.values(evalData[st]?.results || {}))
+    for (const r of rows) if (!seen.has(r.no)) seen.set(r.no, r);
+  return [...seen.values()].sort((a, b) => a.no - b.no);
+}
+const badCount = (no) => evalRowsFor(no).filter(x => x.r.error || Object.values(x.r.score || {}).some(v => v === false)).length;
+
+document.querySelectorAll("#efilter button").forEach(b => b.onclick = () => {
+  evalFilter = b.dataset.f;
+  document.querySelectorAll("#efilter button").forEach(x => x.classList.toggle("on", x === b));
+  renderEvalList();
+});
+
+function renderEvalList() {
+  const cases = evalCases().filter(c => evalFilter === "all" || badCount(c.no) > 0);
+  $("#elist").innerHTML = cases.length ? cases.map(c => {
+    const bad = badCount(c.no);
+    return `<div class="item ${c.no === evalSel ? "sel" : ""}" data-no="${c.no}">
+      ${bad ? `<span class="marks">감점 ${bad}</span>` : ""}
+      <span class="small">#${c.no} · ${esc(cats[c.category] || c.category)}</span>
+      <div class="q">${esc(c.question)}</div></div>`;
+  }).join("") : `<div class="empty">${evalPicked.length ? "해당하는 문항이 없습니다." : "비교할 실행을 고르세요."}</div>`;
+  $("#elist").querySelectorAll(".item").forEach(el => el.onclick = () => {
+    evalSel = Number(el.dataset.no); renderEvalList(); renderEvalDetail();
+  });
+}
+
+function renderEvalDetail() {
+  const rows = evalRowsFor(evalSel);
+  if (!rows.length) { $("#edetail").innerHTML = `<div class="empty">선택한 실행에 이 문항이 없습니다.</div>`; return; }
+  const c = rows[0].r;
+  const chips = (score) => Object.entries(SCORE).map(([k, label]) => {
+    const v = (score || {})[k];
+    return v == null ? "" : `<span class="chip ${v ? "" : "x"}">${label} ${v ? "O" : "X"}</span>`;
+  }).join("");
+  $("#edetail").innerHTML = `
+    <div class="label">문항 #${c.no} · ${esc(cats[c.category] || c.category)}</div>
+    <div class="question">${esc(c.question)}</div>
+    <div class="label">정답 세트</div>
+    <div class="expect">
+      <b>기대 status</b><span>${(c.expect_status || []).map(s => `<span class="pill ${esc(s)}">${esc(s)}</span>`).join("")}</span>
+      <b>기대 추천</b><span>${esc(c.expect_suggested)}${c.expect_suggested !== c.category ? " <span class=\"small\">(잘못 고른 카테고리 문항)</span>" : ""}</span>
+      <b>기대 답변 요지</b><span>${esc(c.expect)}</span>
+      <b>근거</b><span>${esc((c.cites || []).join(", ") || "—")}</span>
+    </div>
+    <div class="label">모델 답변 (${rows.length}개)</div>
+    <div class="answers">${rows.map(({run, stamp, model, r}) => `
+      <div class="ans">
+        <h3>${esc(model)} · ${run}회 <span class="small">(${esc(stamp)})</span></h3>
+        ${r.error ? `<div class="bad">오류: ${esc(r.error)}</div>` : `
+        <span class="pill ${esc(r.status)}">${esc(r.status)}</span>
+        ${r.suggested && r.suggested !== r.category ? `<span class="small">추천 ${esc(r.suggested)}</span>` : ""}
+        <div>${chips(r.score)}</div>
+        <div class="small">근거 ${esc((r.citations || []).join(", ") || "없음")} · ${r.seconds ?? "-"}초</div>
+        ${r.reasons && r.reasons.length ? `<div class="small">확인 이유: ${esc(r.reasons.join(" / "))}</div>` : ""}
+        ${r.judge_issue ? `<div class="small">judge: ${esc(r.judge_issue)}</div>` : ""}
+        <div class="draft">${esc(r.draft)}</div>`}
+      </div>`).join("")}</div>`;
+}
 
 async function load() {
   try { items = await api("/api/admin/inquiries"); } catch { return; }
@@ -101,7 +250,7 @@ function renderList() {
       ${i.ai_result ? `<span class="pill ${i.ai_result.status}">${AI[i.ai_result.status]}</span>` : ""}
       <div class="q">#${i.id} [${esc(cats[i.category] || i.category)}] ${esc(i.question)}</div>
     </div>`).join("") : `<div class="empty">문의가 없습니다.</div>`;
-  document.querySelectorAll(".item").forEach(el => el.onclick = () => {
+  $("#list").querySelectorAll(".item").forEach(el => el.onclick = () => {
     if (dirty && !confirmLeave()) return;
     selected = Number(el.dataset.id); dirty = false; renderList(); renderDetail();
   });
