@@ -3,7 +3,7 @@ PY  := .venv/bin/python
 UV  := .venv/bin/uvicorn
 PORT ?= 8000
 
-.PHONY: help setup start dev models reset-db eval
+.PHONY: help setup start dev models reset-db eval eval-import
 
 help:            ## 명령어 목록 보기
 	@grep -E "^[a-z-]+:.*##" Makefile | sed "s/:.*##/\t/"
@@ -27,3 +27,6 @@ reset-db:        ## 로컬 문의 전부 삭제 (data/app.db 삭제, 서버 끄�
 
 eval:            ## 모델 평가. 예) make eval MODELS=gpt-4.1-mini,gpt-5-mini JUDGE=gpt-4.1 LIMIT=3 EFFORT=low
 	$(PY) -m eval.run --models "$(MODELS)" --judge "$(JUDGE)" $(if $(LIMIT),--limit $(LIMIT),) $(if $(EFFORT),--effort $(EFFORT),)
+
+eval-import:     ## eval/results의 결과 파일을 평가 DB(data/eval.db)로 가져오기 (이미 있는 건 건너뜀)
+	$(PY) -m eval.import_results
