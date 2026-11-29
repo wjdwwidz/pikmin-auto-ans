@@ -62,6 +62,12 @@
   .v-O { background:#eaf6ee; color:var(--ok); } .v-△ { background:#fff4e0; color:var(--warn); } .v-X { background:#fdecea; color:#c0392b; }
   .esum { font-size:13px; margin-bottom:10px; }
   .esum td, .esum th { padding:3px 10px; border-bottom:1px solid #eee; text-align:left; }
+  .hist-dots { margin:8px 0 4px; } .hist-dots .verdict { margin-right:3px; }
+  .hist-item { border:1px solid var(--line); border-radius:8px; padding:8px 10px; margin:6px 0; font-size:14px; }
+  .hist-item summary { cursor:pointer; }
+  .hist-change { margin:10px 0 4px; padding:6px 10px; background:#f3f6fb; border-left:3px solid #2457c5; font-size:13px; }
+  .hist-change input { width:70%; padding:4px 6px; font-size:12px; border:1px solid var(--line); border-radius:6px; }
+  .hist-change button { padding:3px 10px; font-size:12px; }
 </style>
 </head>
 <body>
@@ -219,8 +225,9 @@ function renderEvalList() {
   const cases = evalCases().filter(c => evalFilter === "all" || (evalFilter === "bad" ? badCount(c.no) : todoCount(c.no)) > 0);
   $("#elist").innerHTML = cases.length ? cases.map(c => {
     const bad = badCount(c.no), todo = todoCount(c.no);
+    const unsaved = evalRowsFor(c.no).filter(x => pending[x.r.answer_id]).length;
     return `<div class="item ${c.no === evalSel ? "sel" : ""}" data-no="${c.no}">
-      ${bad || todo ? `<span class="marks">${bad ? `감점 ${bad}` : ""}${bad && todo ? " · " : ""}${todo ? `확인 ${todo}` : ""}</span>` : ""}
+      ${bad || todo || unsaved ? `<span class="marks">${[bad && `감점 ${bad}`, todo && `확인 ${todo}`, unsaved && `미저장 ${unsaved}`].filter(Boolean).join(" · ")}</span>` : ""}
       <span class="small">#${c.no} · ${esc(cats[c.category] || c.category)}</span>
       <div class="q">${esc(c.question)}</div></div>`;
   }).join("") : `<div class="empty">${evalPicked.length ? "해당하는 문항이 없습니다." : "비교할 실행을 고르세요."}</div>`;
@@ -238,7 +245,8 @@ function renderEvalDetail() {
     return v == null ? "" : `<span class="chip ${v ? "" : "x"}">${label} ${v ? "O" : "X"}</span>`;
   }).join("");
   $("#edetail").innerHTML = `
-    <div class="label">문항 #${c.no} · ${esc(cats[c.category] || c.category)}</div>
+    <div class="label">문항 #${c.no} · ${esc(cats[c.category] || c.category)}
+      <button class="sec" id="histbtn" style="float:right;padding:4px 10px;font-size:12px">이 문항 이력 보기</button></div>
     <div class="question">${esc(c.question)}</div>
     <div class="label">정답 세트</div>
     <div class="expect">
@@ -259,30 +267,108 @@ function renderEvalDetail() {
         ${r.reasons && r.reasons.length ? `<div class="small">확인 이유: ${esc(r.reasons.join(" / "))}</div>` : ""}
         <div class="draft">${esc(r.draft)}</div>`}
         ${judgeBox(r)}
-      </div>`).join("")}</div>`;
+      </div>`).join("")}</div>
+    <div class="btns"><button id="savejudge">이 문항 판정 저장</button><span id="saveinfo" class="small" style="align-self:center"></span></div>`;
+  $("#histbtn").onclick = () => renderHistory(c.no);
+  const ids = rows.map(x => x.r.answer_id);
+  const refreshInfo = () => {
+    const n = ids.filter(id => pending[id]).length;
+    $("#saveinfo").textContent = n ? `저장 안 한 판정 ${n}건` : "";
+    $("#savejudge").disabled = !n;
+  };
   $("#edetail").querySelectorAll(".judge").forEach(box => {
-    const id = Number(box.dataset.id);
-    box.querySelectorAll(".vb").forEach(b => b.onclick = () => saveJudgment(id, b.dataset.v, box.querySelector("input").value, box));
+    const id = Number(box.dataset.id), input = box.querySelector("input");
+    const mark = () => {
+      const v = pending[id]?.verdict;
+      box.querySelectorAll(".vb").forEach(b => b.classList.toggle("on", b.dataset.v === v));
+      box.querySelector(".pend").textContent = pending[id] ? "· 변경됨(저장 전)" : "";
+      refreshInfo(); renderEvalList();
+    };
+    // 판정 버튼·메모는 화면에서만 바꾸고, '이 문항 판정 저장'을 눌러야 DB에 기록한다
+    box.querySelectorAll(".vb").forEach(b => b.onclick = () => {
+      pending[id] = {verdict: b.dataset.v, note: input.value}; mark();
+    });
+    input.oninput = () => {
+      const cur = pending[id]?.verdict ?? currentVerdict(id);
+      pending[id] = {verdict: cur, note: input.value}; mark();
+    };
+  });
+  $("#savejudge").onclick = () => saveQuestion(ids);
+  refreshInfo();
+}
+
+const pending = {};  // 답변 ID → {verdict, note} (저장 전 변경)
+function findAnswer(id) {
+  for (const st of evalPicked) for (const list of Object.values(evalData[st]?.results || {}))
+    for (const r of list) if (r.answer_id === id) return r;
+  return null;
+}
+const currentVerdict = (id) => findAnswer(id)?.judgment?.verdict ?? null;
+
+async function saveQuestion(ids) {
+  const todo = ids.filter(id => pending[id]);
+  if (todo.some(id => !pending[id].verdict)) { $("#saveinfo").textContent = "판정(O/△/X)을 고르지 않은 답변이 있어요."; return; }
+  for (const id of todo) {
+    const {verdict, note} = pending[id];
+    try {
+      await api(`/api/admin/eval-answers/${id}/judgment`, {method: "POST", body: JSON.stringify({verdict, note})});
+    } catch (e) { $("#saveinfo").textContent = `저장 실패: ${e.message}`; renderEvalSummary(); renderEvalList(); return; }
+    const r = findAnswer(id); if (r) r.judgment = {verdict, note: note.trim(), judge: "사람"};
+    delete pending[id];
+  }
+  renderEvalSummary(); renderEvalList(); renderEvalDetail();
+  $("#saveinfo").textContent = `${todo.length}건 저장했어요.`;
+}
+
+// ---------- 문항 이력: 한 문항을 모든 실행에 걸쳐 시간순으로 ----------
+async function renderHistory(no) {
+  let hist;
+  try { hist = await api(`/api/admin/eval-history/${no}`); } catch (e) { return; }
+  if (!hist.length) { $("#edetail").innerHTML = `<div class="empty">48문항 실행에 이 문항이 없습니다.</div>`; return; }
+  const last = hist[hist.length - 1].answer;
+  const dot = (h) => h.judgment ? `<span class="verdict v-${esc(h.judgment.verdict)}" title="${esc(h.stamp)} ${esc(h.model)}">${esc(h.judgment.verdict)}</span>`
+                                 : `<span class="verdict" title="미판정">·</span>`;
+  let prevStamp = null, html = "";
+  for (const h of hist) {
+    if (h.stamp !== prevStamp) {
+      html += `<div class="hist-change" data-stamp="${esc(h.stamp)}">
+        <b>${esc(h.stamp)}</b> 실행 전 변경: <input value="${esc(h.change_note)}" placeholder="무엇을 바꿨는지 (예: 공통 규칙 6번 확장)">
+        <button class="sec">저장</button>${h.git_commit ? ` <span class="small">코드 ${esc(h.git_commit)}</span>` : ""} <span class="small err"></span></div>`;
+      prevStamp = h.stamp;
+    }
+    const a = h.answer, j = h.judgment;
+    html += `<details class="hist-item"><summary>
+        ${j ? `<span class="verdict v-${esc(j.verdict)}">${esc(j.verdict)}</span>` : `<span class="verdict">·</span>`}
+        <b>${esc(h.model)}</b> <span class="small">(실행 ID: ${h.run_id} · 답변 ID: ${h.answer_id})</span>
+        <span class="pill ${esc(a.status)}">${esc(a.status)}</span>
+        ${j ? `<span class="small">${esc(j.judge)}${j.note ? ` · ${esc(j.note)}` : ""}</span>` : `<span class="small">미판정</span>`}
+      </summary><div class="draft" style="margin-top:8px">${esc(a.draft)}</div></details>`;
+  }
+  $("#edetail").innerHTML = `
+    <div class="label">문항 #${no} 이력 · ${esc(cats[last.category] || last.category)}
+      <button class="sec" id="backbtn" style="float:right;padding:4px 10px;font-size:12px">비교 보기로</button></div>
+    <div class="question">${esc(last.question)}</div>
+    <div class="label">기대 답변 요지 (최신 정답 세트)</div><div>${esc(last.expect)}</div>
+    <div class="label">판정 흐름 (오래된 순)</div><div class="hist-dots">${hist.map(dot).join("")}</div>
+    ${html}`;
+  $("#backbtn").onclick = () => renderEvalDetail();
+  $("#edetail").querySelectorAll(".hist-change").forEach(box => box.querySelector("button").onclick = async () => {
+    try {
+      await api(`/api/admin/evals/${encodeURIComponent(box.dataset.stamp)}/note`, {method: "POST", body: JSON.stringify({note: box.querySelector("input").value})});
+      box.querySelector(".err").textContent = "저장됨";
+    } catch (e) { box.querySelector(".err").textContent = e.message; }
   });
 }
 
 function judgeBox(r) {
-  const j = r.judgment;
+  const j = r.judgment, p = pending[r.answer_id];
+  const sel = p ? p.verdict : (j && j.judge === "사람" ? j.verdict : null);
   return `<div class="judge" data-id="${r.answer_id}">
-    <div class="small">내용 판정: ${j ? `<span class="verdict v-${esc(j.verdict)}">${esc(j.verdict)}</span> · ${esc(j.judge)}` : "미판정"}</div>
-    ${["O", "△", "X"].map(v => `<button class="sec vb ${j && j.verdict === v && j.judge === "사람" ? "on" : ""}" data-v="${v}">${v}</button>`).join("")}
-    <input placeholder="메모 (판정 이유)" value="${esc(j ? j.note : "")}">
-    <div class="small err"></div>
+    <div class="small">저장된 판정: ${j ? `<span class="verdict v-${esc(j.verdict)}">${esc(j.verdict)}</span> · ${esc(j.judge)}` : "미판정"}
+      <span class="pend" style="color:#b26a00">${p ? "· 변경됨(저장 전)" : ""}</span></div>
+    ${["O", "△", "X"].map(v => `<button class="sec vb ${sel === v ? "on" : ""}" data-v="${v}">${v}</button>`).join("")}
+    <input placeholder="메모 (판정 이유)" value="${esc(p ? p.note : (j ? j.note : ""))}">
   </div>`;
-}
-
-async function saveJudgment(answerId, verdict, note, box) {
-  try {
-    await api(`/api/admin/eval-answers/${answerId}/judgment`, {method: "POST", body: JSON.stringify({verdict, note})});
-  } catch (e) { box.querySelector(".err").textContent = e.message; return; }
-  for (const st of evalPicked) for (const list of Object.values(evalData[st]?.results || {}))
-    for (const r of list) if (r.answer_id === answerId) r.judgment = {verdict, note: note.trim(), judge: "사람"};
-  renderEvalSummary(); renderEvalList(); renderEvalDetail();
 }
 
 async function load() {
