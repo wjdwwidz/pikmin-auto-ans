@@ -138,6 +138,7 @@ def main():
     ap.add_argument("--judge", default="", help="내용 채점용 모델 (비우면 내용 채점 생략)")
     ap.add_argument("--limit", type=int, default=0, help="앞에서부터 N문항만")
     ap.add_argument("--workers", type=int, default=4)
+    ap.add_argument("--repeat", type=int, default=2, help="같은 설정으로 몇 번 돌릴지 (한 묶음으로 저장, 기본 2)")
     ap.add_argument("--note", default="", help="이 실행 전에 무엇을 바꿨는지 (평가 결과 탭 '문항 이력'에 표시)")
     ap.add_argument("--effort", default="", choices=["", "minimal", "low", "medium", "high"],
                     help="추론 강도 (gpt-5 계열에만 적용, 비우면 모델 기본값)")
@@ -147,8 +148,18 @@ def main():
     if args.limit:
         cases = cases[: args.limit]
     models = [m.strip() for m in args.models.split(",") if m.strip()]
-    print(f"문항 {len(cases)}개 × 모델 {len(models)}개, judge={args.judge or '없음'}")
+    print(f"문항 {len(cases)}개 × 모델 {len(models)}개 × {args.repeat}회, judge={args.judge or '없음'}")
+    from app import evaldb  # 평가 결과의 기준: data/eval.db (관리자 화면 '평가 결과' 탭에서 판정)
+    batch_id = evaldb.new_batch(args.note)  # 이번 명령으로 돌린 실행들은 한 묶음
+    for k in range(1, args.repeat + 1):
+        if args.repeat > 1:
+            print(f"\n===== {k}/{args.repeat}회 =====")
+        run_once(args, cases, models, batch_id)
+        if k < args.repeat:
+            time.sleep(1)  # 결과 파일 이름(초 단위 시각)이 겹치지 않게
 
+
+def run_once(args, cases, models, batch_id):
     all_results = {}
     for model in models:
         effort = args.effort if (args.effort and model.startswith("gpt-5")) else None
@@ -189,10 +200,10 @@ def main():
     md = outdir / f"eval-{stamp}.md"
     md.write_text(to_markdown(all_results, args.judge, len(cases)), encoding="utf-8")
     print(f"\n결과 표: {md.relative_to(ROOT)}")
-    from app import evaldb  # 평가 결과의 기준: data/eval.db (관리자 화면 '평가 결과' 탭에서 판정)
+    from app import evaldb
     commit = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=ROOT, capture_output=True, text=True).stdout.strip()
     dirty = subprocess.run(["git", "status", "--porcelain", "--", "app", "data/policy"], cwd=ROOT, capture_output=True, text=True).stdout.strip()
-    for line in evaldb.import_file(outdir / f"eval-{stamp}.json", commit + ("+수정중" if dirty else ""), args.note):
+    for line in evaldb.import_file(outdir / f"eval-{stamp}.json", commit + ("+수정중" if dirty else ""), args.note, batch_id):
         print("평가 DB에 저장:", line)
 
 
