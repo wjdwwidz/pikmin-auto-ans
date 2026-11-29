@@ -15,8 +15,9 @@
 - 커밋·푸시·PR·병합은 사용자가 요청한 범위에서만 한다.
 
 ## 저장소에 올리지 않는 것 (.gitignore)
-`.env`(API 키·관리자 비밀번호), `notes/`(개인 작업 노트), `data/raw/`(원문), `data/app.db`, `results/`, `qa/`.
-- QA 케이스·결과는 Google 시트가 기준이다 (`notes/summary.md` 참고). 로컬 엑셀은 쓰지 않는다.
+`.env`(API 키·관리자 비밀번호), `notes/`(개인 작업 노트), `data/raw/`(원문), `data/app.db`, `data/eval.db`, `eval/results/`, `qa/`.
+- 평가(`make eval`) 결과의 기준은 평가 DB `data/eval.db`다. 판정(O/△/X)은 로컬 관리자 화면 '평가 결과' 탭에서 한다. Google 시트 '모델 평가' 탭은 레거시 기록.
+- 수동 QA 케이스(화면에서 직접 하는 테스트)는 Google 시트 'QA 케이스' 탭이 기준이다. 로컬 엑셀은 쓰지 않는다.
 
 ## 작업 시 주의
 - 테스트는 실제 `data/app.db`가 아니라 `APP_DB=<임시경로>`, 다른 포트(예: 8765)의 테스트 서버에서 한다.

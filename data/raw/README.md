@@ -5,6 +5,11 @@ FAQ·공지 원문을 직접 저장해 두는 폴더입니다. `.gitignore`로 �
 - 도움말 FAQ: https://scopelyexplore.helpshift.com/hc/ko/11-pikmin-bloom/faq/2653-secret-cave/ → `faq.txt`
 - 업데이트 공지: https://pikminbloom.com/ko/news/nov26-secretcaves-update → `news.txt`
 
+## 공지 자동 저장
+- `make fetch-news`: 공지 최신 5개를 확인해, 처음 보는 글이나 본문이 바뀐 글을 아래 규칙대로 저장한다.
+- `make news-schedule`: macOS에서 매일 오전 10시에 자동 실행하고, 새로 저장했으면 알림을 띄운다. 해제는 `make news-unschedule`.
+- 자동으로 하는 건 원문 저장까지다. 요약 문서·`sources.json` 반영은 직접 한다.
+
 ## 저장 규칙: 날짜를 남긴다
 공지는 올라온 뒤에도 내용이 바뀌므로, 언제 받은 원문인지 알 수 있게 저장한다.
 

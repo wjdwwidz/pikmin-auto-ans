@@ -17,6 +17,7 @@
 import argparse
 import json
 import re
+import subprocess
 import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
@@ -137,6 +138,7 @@ def main():
     ap.add_argument("--judge", default="", help="내용 채점용 모델 (비우면 내용 채점 생략)")
     ap.add_argument("--limit", type=int, default=0, help="앞에서부터 N문항만")
     ap.add_argument("--workers", type=int, default=4)
+    ap.add_argument("--note", default="", help="이 실행 전에 무엇을 바꿨는지 (평가 결과 탭 '문항 이력'에 표시)")
     ap.add_argument("--effort", default="", choices=["", "minimal", "low", "medium", "high"],
                     help="추론 강도 (gpt-5 계열에만 적용, 비우면 모델 기본값)")
     args = ap.parse_args()
@@ -187,6 +189,11 @@ def main():
     md = outdir / f"eval-{stamp}.md"
     md.write_text(to_markdown(all_results, args.judge, len(cases)), encoding="utf-8")
     print(f"\n결과 표: {md.relative_to(ROOT)}")
+    from app import evaldb  # 평가 결과의 기준: data/eval.db (관리자 화면 '평가 결과' 탭에서 판정)
+    commit = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=ROOT, capture_output=True, text=True).stdout.strip()
+    dirty = subprocess.run(["git", "status", "--porcelain", "--", "app", "data/policy"], cwd=ROOT, capture_output=True, text=True).stdout.strip()
+    for line in evaldb.import_file(outdir / f"eval-{stamp}.json", commit + ("+수정중" if dirty else ""), args.note):
+        print("평가 DB에 저장:", line)
 
 
 def cell(x):
