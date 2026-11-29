@@ -56,8 +56,22 @@ CATEGORIES = {
                   "(포인세티아·설강화·샐비어·프림로즈·제라늄·애기괭이밥), 버섯 과일에서 얻는 정수, 12월 커뮤니티 데이(12/12~13)",
         "guide": {"title": "12월의 빅 플라워 예보 공지",
                   "url": "https://pikminbloom.com/ko/news/dec26-flowerforecast"},
-        "rules": """- 커뮤니티 데이는 날짜(12/12~13)만 공지됐다. 세부 내용(보너스·이벤트 꽃 등)을 물으면 아직 공개되지 않았다고 답한다.
+        "rules": """- 이 공지에는 커뮤니티 데이 날짜(12/12~13)만 있다. 세부 내용(보너스·배지·티켓 등)은 별도 '12월 커뮤니티 데이' 공지에 있으므로
+  그 주제는 suggested_category를 "community-day"로 둔다. 이 공지만 보고 세부 내용이 공개되지 않았다고 답하지 않는다.
 - 빅 플라워가 어떤 꽃으로 필지는 '가능성'이다. 확정이나 확률을 말하지 않는다.""",
+    },
+    "community-day": {
+        "label": "12월 커뮤니티 데이",
+        "thumbnail": "https://lh3.googleusercontent.com/97-lwsp1isBfVkAJJLflXbxKP8iko1MlBzLfnyY_CjoTeYT0k36pkPaeOaG_5hOjlXxRhfDrnflz0IccjoRqih0EbEoeoSd9UkfCFI_DNPY=w800-e365",
+        "scope": "12월 커뮤니티 데이(12/12~13) 일정·빅 플라워 보너스·꽃 배지·모종 보너스·번들 팩·스페셜 임무 티켓",
+        "topics": "커뮤니티 데이 일시(현지 시간 12/12 0:00~12/13 23:59), 애기괭이밥 빅 플라워(3시간 만개), "
+                  "10,000걸음 애기괭이밥 꽃 배지(진행도 초기화·늦게 반영된 걸음·앱 실행 필요), 모종 1.5배 성장, "
+                  "커뮤니티 데이 번들 팩, 스페셜 임무 티켓(구매 기간·임무 완료 기한 12/14 23:59), 앱 v159 이상",
+        "guide": {"title": "12월 커뮤니티 데이 공지",
+                  "url": "https://pikminbloom.com/ko/news/dec26-communityday"},
+        "rules": """- 시각은 모두 현지 시간 기준이다. 시각을 안내할 때 '현지 시간'을 붙인다.
+- 배지는 하루(12일 또는 13일) 안에 10,000걸음을 채워야 한다. 이틀 합산이 된다고 말하지 않는다.
+- 걸음 수가 늦게 반영되어 배지를 못 받았다는 문의, 배지·임무 보상 미지급, 티켓 환불 요청은 status를 "needs_review"로 둔다.""",
     },
     "partywalk-kobe": {
         "label": "Pikmin Bloom Journey 고베",
