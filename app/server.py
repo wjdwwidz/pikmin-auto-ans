@@ -235,7 +235,8 @@ def admin_eval_note(stamp: str, body: ChangeNote, admin: str | None = Cookie(Non
 def admin_eval_batches(admin: str | None = Cookie(None)):
     """평가 묶음 목록 (같은 설정으로 연달아 돌린 실행들을 한 묶음으로)."""
     require_admin(admin)
-    return [{k: b[k] for k in ("id", "label", "change_note", "question_set", "judge", "stamps", "models")}
+    return [{**{k: b[k] for k in ("id", "label", "change_note", "question_set", "judge", "stamps", "models")},
+             "run_ids": [r["id"] for r in b["runs"]]}
             for b in evaldb.batches()]
 
 

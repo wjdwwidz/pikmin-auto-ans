@@ -40,8 +40,9 @@
   .tabs button.on { background:#222; color:#fff; }
   .filter button.on { background:#222; color:#fff; }
   /* 평가 결과 */
-  .runs { display:flex; flex-wrap:wrap; gap:6px 14px; font-size:13px; margin-bottom:10px; }
-  .runs label { cursor:pointer; }
+  .runs { display:flex; flex-wrap:wrap; gap:8px 16px; align-items:center; font-size:13px; margin-bottom:6px; }
+  .runs select { padding:6px 8px; font-size:13px; border:1px solid var(--line); border-radius:8px; max-width:520px; background:#fff; }
+  .binfo { font-size:12px; color:#555; margin-bottom:10px; }
   .egrid { display:grid; grid-template-columns: 300px 1fr; gap:16px; align-items:start; }
   .item .marks { float:right; font-size:11px; color:#c0392b; }
   .expect { display:grid; grid-template-columns: 110px 1fr; gap:4px 10px; font-size:14px; background:#f3f3f3; border-radius:8px; padding:10px; }
@@ -100,8 +101,12 @@
   <section id="tab-eval" hidden>
   <h1>평가 결과</h1>
   <div class="sub">make eval 결과를 보고 '내용'을 O / △ / X로 판정합니다. 판정은 평가 DB(data/eval.db, 로컬 전용)에 저장되며 이것이 평가 결과의 기준입니다. 평가 실행은 터미널(make eval), 정답 세트는 eval/questions.md에서 관리합니다.</div>
-  <div class="label">비교할 평가 묶음 (같은 설정으로 연달아 돌린 실행을 한 묶음으로 봅니다)</div>
-  <div class="runs" id="runs"></div>
+  <div class="label">평가 묶음 (같은 설정으로 연달아 돌린 실행을 한 묶음으로 봅니다)</div>
+  <div class="runs" id="runs">
+    <label>볼 묶음 <select id="bmain"></select></label>
+    <label>비교할 묶음 <select id="bcmp"></select></label>
+  </div>
+  <div class="binfo" id="binfo"></div>
   <div class="esum" id="esum"></div>
   <div class="egrid">
     <div>
@@ -157,20 +162,32 @@ let evalRuns = null, evalPicked = [], evalData = {}, evalSel = null, evalFilter 
 
 let evalBatches = [], stampInfo = {};  // 실행 시각 → {batch(묶음 이름), k(묶음 안 회차), n}
 async function loadEvalRuns() {
-  try { evalBatches = await api("/api/admin/eval-batches"); } catch (e) { if (e.message !== "401") $("#runs").textContent = e.message; return; }
+  try { evalBatches = await api("/api/admin/eval-batches"); } catch (e) { if (e.message !== "401") $("#binfo").textContent = e.message; return; }
   evalRuns = evalBatches;
-  if (!evalBatches.length) { $("#runs").innerHTML = `<span class="small">평가 DB가 비어 있습니다. 터미널에서 make eval 또는 make eval-import를 실행하세요.</span>`; return; }
+  if (!evalBatches.length) { $("#binfo").textContent = "평가 DB가 비어 있습니다. 터미널에서 make eval 또는 make eval-import를 실행하세요."; return; }
   for (const b of evalBatches) b.stamps.forEach((st, i) => stampInfo[st] = {batch: b.label, id: b.id, k: i + 1, n: b.stamps.length});
-  const pick = (ids) => { evalPicked = evalBatches.filter(b => ids.includes(b.id)).flatMap(b => b.stamps).sort(); };
-  pick([evalBatches[0].id]);  // 기본: 가장 최근 묶음
-  $("#runs").innerHTML = evalBatches.map((b, i) => `<label><input type="checkbox" value="${b.id}" ${i === 0 ? "checked" : ""}>
-    <b>${esc(b.label)}</b> <span class="small">· ${esc(b.question_set)} · ${esc(b.models.join(", "))} · ${b.stamps.length}회${b.judge ? ` · 자동 채점 ${esc(b.judge)}` : ""}${b.change_note ? ` · ${esc(b.change_note.length > 40 ? b.change_note.slice(0, 40) + "…" : b.change_note)}` : ""}</span></label>`).join("");
-  $("#runs").querySelectorAll("input").forEach(cb => cb.onchange = () => {
-    pick([...$("#runs").querySelectorAll("input:checked")].map(x => Number(x.value)));
-    loadEvalPicked();
-  });
+  // 드롭다운: 정답 세트별로 무리 지어, 최신 묶음이 위로
+  const sets = [...new Set(evalBatches.map(b => b.question_set))];
+  const opt = (b) => `<option value="${b.id}">${esc(b.label)} · ${when(b.stamps[0])} · ${esc(b.models.join(", "))} · ${b.stamps.length}회 (실행 ID ${b.run_ids.join("·")})${b.change_note ? " — " + esc(b.change_note.length > 36 ? b.change_note.slice(0, 36) + "…" : b.change_note) : ""}</option>`;
+  const options = sets.map(q => `<optgroup label="${esc(q)}">${evalBatches.filter(b => b.question_set === q).map(opt).join("")}</optgroup>`).join("");
+  $("#bmain").innerHTML = options;
+  $("#bcmp").innerHTML = `<option value="">없음</option>` + options;
+  $("#bmain").value = String(evalBatches[0].id);
+  $("#bmain").onchange = $("#bcmp").onchange = applyBatchPick;
+  applyBatchPick();
+}
+
+// 실행 시각 "20261128-004513" → "11/28 00:45"
+const when = (st) => { const m = /^\d{4}(\d{2})(\d{2})-(\d{2})(\d{2})/.exec(st || ""); return m ? `${m[1]}/${m[2]} ${m[3]}:${m[4]}` : esc(st); };
+
+function applyBatchPick() {
+  const ids = [Number($("#bmain").value), Number($("#bcmp").value)].filter((x, i, a) => x && a.indexOf(x) === i);
+  const picked = ids.map(id => evalBatches.find(b => b.id === id)).filter(Boolean);
+  evalPicked = picked.flatMap(b => b.stamps);  // 볼 묶음 → 비교 묶음 순서
+  $("#binfo").innerHTML = picked.map(b => `<div><b>${esc(b.label)}</b> · ${when(b.stamps[0])} · ${esc(b.question_set)} · ${esc(b.models.join(", "))} · ${b.stamps.length}회 (실행 ID ${b.run_ids.join("·")} · ${esc(b.stamps.join(", "))})${b.judge ? ` · 자동 채점 ${esc(b.judge)}` : ""}${b.change_note ? `<br><span class="small">전 변경: ${esc(b.change_note)}</span>` : ""}</div>`).join("");
   loadEvalPicked();
 }
+
 const runLabel = (st) => { const x = stampInfo[st]; return x ? `${x.batch} · ${x.k}회` : st; };
 
 async function loadEvalPicked() {
