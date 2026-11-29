@@ -187,6 +187,9 @@ def main():
     md = outdir / f"eval-{stamp}.md"
     md.write_text(to_markdown(all_results, args.judge, len(cases)), encoding="utf-8")
     print(f"\n결과 표: {md.relative_to(ROOT)}")
+    from app import evaldb  # 평가 결과의 기준: data/eval.db (관리자 화면 '평가 결과' 탭에서 판정)
+    for line in evaldb.import_file(outdir / f"eval-{stamp}.json"):
+        print("평가 DB에 저장:", line)
 
 
 def cell(x):

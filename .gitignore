@@ -16,6 +16,9 @@ notes/
 # 로컬 문의 DB
 data/app.db
 
+# 평가 DB (로컬 전용, 관리자 '평가 결과' 탭)
+data/eval.db
+
 # 평가 결과
 eval/results/
 

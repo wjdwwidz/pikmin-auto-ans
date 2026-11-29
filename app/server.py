@@ -7,7 +7,6 @@ ANSWER_MODE (.env)
 - 관리자(/admin): 관리자 비밀번호로만 접근.
 실행: make start  (또는 .venv/bin/uvicorn app.server:app)
 """
-import json
 import os
 import re
 import secrets
@@ -17,11 +16,9 @@ from fastapi import BackgroundTasks, Cookie, FastAPI, HTTPException, Response
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
-from app import db, llm
+from app import db, evaldb, llm
 
 STATIC = Path(__file__).resolve().parent / "static"
-# make eval 결과 폴더 (Git 제외). 관리자 화면 '평가 결과' 탭에서 조회만 한다.
-EVAL_RESULTS = Path(os.environ.get("EVAL_RESULTS", Path(__file__).resolve().parent.parent / "eval" / "results"))
 EVAL_STAMP = re.compile(r"^\d{8}-\d{6}$")
 ADMIN_PASSWORD = os.environ.get("ADMIN_PASSWORD", "")
 # auto: AI 답변을 바로 고객에게 전송 / review: 관리자 승인 후 전송
@@ -176,43 +173,40 @@ def admin_regenerate(inquiry_id: int, bg: BackgroundTasks, admin: str | None = C
     return {"ok": True}
 
 
-# ---------- 평가 결과 조회 (읽기 전용) ----------
-# 평가 실행·정답 세트 편집은 하지 않는다: 실행은 make eval, 정답 세트는 eval/questions.md, 판정 기록은 Google 시트.
-
-def load_eval(stamp: str) -> dict:
-    if not EVAL_STAMP.match(stamp):
-        raise HTTPException(400, "잘못된 결과 이름입니다.")
-    f = EVAL_RESULTS / f"eval-{stamp}.json"
-    if not f.is_file():
-        raise HTTPException(404, "평가 결과를 찾을 수 없습니다.")
-    return json.loads(f.read_text(encoding="utf-8"))
-
+# ---------- 평가 결과 (로컬 전용, data/eval.db) ----------
+# 평가 실행은 make eval, 정답 세트는 eval/questions.md. 여기서는 결과 조회와 '내용' 판정(O/△/X) 저장만 한다.
+# 평가 결과의 기준은 data/eval.db다 (Google 시트 '모델 평가' 탭은 레거시).
 
 @app.get("/api/admin/evals")
 def admin_evals(admin: str | None = Cookie(None)):
     require_admin(admin)
-    out = []
-    for f in sorted(EVAL_RESULTS.glob("eval-*.json"), reverse=True):
-        stamp = f.stem.removeprefix("eval-")
-        if not EVAL_STAMP.match(stamp):
-            continue
-        try:
-            data = json.loads(f.read_text(encoding="utf-8"))
-        except (OSError, ValueError):
-            continue
-        res = data.get("results", {})
-        out.append({"stamp": stamp, "judge": data.get("judge") or "",
-                    "models": list(res), "cases": max((len(v) for v in res.values()), default=0)})
-    return out
+    by_stamp = {}
+    for r in evaldb.runs():
+        g = by_stamp.setdefault(r["stamp"], {"stamp": r["stamp"], "question_set": r["question_set"],
+                                             "cases": r["cases"], "judge": r["judge_model"], "models": []})
+        g["models"].append({k: r[k] for k in ("model", "judged", "o", "t", "x", "human")})
+    return list(by_stamp.values())
 
 
 @app.get("/api/admin/evals/{stamp}")
 def admin_eval(stamp: str, admin: str | None = Cookie(None)):
     require_admin(admin)
-    data = load_eval(stamp)
-    keep = ("no", "category", "question", "expect_status", "expect_suggested", "expect", "cites",
-            "status", "suggested", "citations", "reasons", "clarify_question", "draft",
-            "score", "seconds", "judge_issue", "error")
-    return {"stamp": stamp, "judge": data.get("judge") or "",
-            "results": {m: [{k: r.get(k) for k in keep} for r in rows]
-                        for m, rows in data.get("results", {}).items()}}
+    if not EVAL_STAMP.match(stamp):
+        raise HTTPException(400, "잘못된 결과 이름입니다.")
+    results = evaldb.answers(stamp)
+    if not results:
+        raise HTTPException(404, "평가 결과를 찾을 수 없습니다.")
+    return {"stamp": stamp, "results": results}
+
+
+class Judgment(BaseModel):
+    verdict: str = Field(pattern="^(O|△|X)$")
+    note: str = Field(default="", max_length=1000)
+
+
+@app.post("/api/admin/eval-answers/{answer_id}/judgment")
+def admin_judge(answer_id: int, body: Judgment, admin: str | None = Cookie(None)):
+    require_admin(admin)
+    if not evaldb.judge(answer_id, body.verdict, body.note):
+        raise HTTPException(404, "답변을 찾을 수 없습니다.")
+    return {"ok": True}
