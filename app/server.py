@@ -183,7 +183,8 @@ def admin_evals(admin: str | None = Cookie(None)):
     by_stamp = {}
     for r in evaldb.runs():
         g = by_stamp.setdefault(r["stamp"], {"stamp": r["stamp"], "question_set": r["question_set"],
-                                             "cases": r["cases"], "judge": r["judge_model"], "models": []})
+                                             "cases": r["cases"], "judge": r["judge_model"],
+                                             "git_commit": r["git_commit"], "change_note": r["change_note"], "models": []})
         g["models"].append({k: r[k] for k in ("model", "judged", "o", "t", "x", "human")})
     return list(by_stamp.values())
 
@@ -209,4 +210,22 @@ def admin_judge(answer_id: int, body: Judgment, admin: str | None = Cookie(None)
     require_admin(admin)
     if not evaldb.judge(answer_id, body.verdict, body.note):
         raise HTTPException(404, "답변을 찾을 수 없습니다.")
+    return {"ok": True}
+
+
+@app.get("/api/admin/eval-history/{no}")
+def admin_eval_history(no: int, qset: str = "48문항", admin: str | None = Cookie(None)):
+    require_admin(admin)
+    return evaldb.history(no, qset)
+
+
+class ChangeNote(BaseModel):
+    note: str = Field(default="", max_length=500)
+
+
+@app.post("/api/admin/evals/{stamp}/note")
+def admin_eval_note(stamp: str, body: ChangeNote, admin: str | None = Cookie(None)):
+    require_admin(admin)
+    if not EVAL_STAMP.match(stamp) or not evaldb.set_change_note(stamp, body.note):
+        raise HTTPException(404, "평가 결과를 찾을 수 없습니다.")
     return {"ok": True}

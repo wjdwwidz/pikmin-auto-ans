@@ -27,6 +27,8 @@ CREATE TABLE IF NOT EXISTS eval_runs (
   question_set TEXT NOT NULL,     -- 정답 세트: '30문항(구버전)' / '48문항'
   cases INTEGER NOT NULL,
   judge_model TEXT NOT NULL DEFAULT '',  -- 실행 때 '내용'을 자동 채점한 모델 (없으면 '')
+  git_commit TEXT NOT NULL DEFAULT '',   -- 실행 당시 코드 버전 (make eval이 자동 기록)
+  change_note TEXT NOT NULL DEFAULT '',  -- 이 실행 전에 무엇을 바꿨는지 (문항 이력 화면에 표시)
   imported_at TEXT NOT NULL,
   UNIQUE (stamp, model)
 );
@@ -67,6 +69,10 @@ def _conn():
 def init():
     with _conn() as con:
         con.executescript(SCHEMA)
+        cols = {r["name"] for r in con.execute("PRAGMA table_info(eval_runs)")}
+        for col in ("git_commit", "change_note"):  # 예전 DB 파일에 컬럼 추가
+            if col not in cols:
+                con.execute(f"ALTER TABLE eval_runs ADD COLUMN {col} TEXT NOT NULL DEFAULT ''")
 
 
 def question_set(cases: int) -> str:
@@ -79,7 +85,7 @@ KEEP = ("no", "category", "question", "type", "expect_status", "expect_suggested
         "score", "seconds", "usage", "judge_issue", "error")
 
 
-def import_file(path: Path) -> list[str]:
+def import_file(path: Path, git_commit: str = "", change_note: str = "") -> list[str]:
     """eval/results/eval-<stamp>.json 하나를 가져온다. 이미 있는 (실행, 모델)은 건너뛴다.
     실행 때 judge 모델이 '내용'을 채점했으면 그 결과를 판정자 = 그 모델로 넣는다."""
     init()
@@ -92,8 +98,9 @@ def import_file(path: Path) -> list[str]:
             if con.execute("SELECT 1 FROM eval_runs WHERE stamp=? AND model=?", (stamp, model)).fetchone():
                 continue
             cur = con.execute(
-                "INSERT INTO eval_runs (stamp, model, question_set, cases, judge_model, imported_at) VALUES (?,?,?,?,?,?)",
-                (stamp, model, question_set(len(rows)), len(rows), judge_model, _now()))
+                "INSERT INTO eval_runs (stamp, model, question_set, cases, judge_model, git_commit, change_note, imported_at)"
+                " VALUES (?,?,?,?,?,?,?,?)",
+                (stamp, model, question_set(len(rows)), len(rows), judge_model, git_commit, change_note, _now()))
             run_id = cur.lastrowid
             for r in rows:
                 a = con.execute("INSERT INTO eval_answers (run_id, no, data) VALUES (?,?,?)",
@@ -162,3 +169,30 @@ def answer_id(stamp: str, model: str, no: int):
         r = con.execute("""SELECT a.id FROM eval_answers a JOIN eval_runs r ON r.id = a.run_id
                            WHERE r.stamp=? AND r.model=? AND a.no=?""", (stamp, model, no)).fetchone()
     return r["id"] if r else None
+
+
+def history(no: int, qset: str = "48문항"):
+    """한 문항의 답변을 모든 실행에 걸쳐 시간순으로 (같은 정답 세트끼리만)."""
+    init()
+    with _conn() as con:
+        rows = con.execute("""
+          SELECT r.id AS run_id, r.stamp, r.model, r.git_commit, r.change_note,
+                 a.id AS answer_id, a.data, j.verdict, j.note, j.judge
+          FROM eval_runs r JOIN eval_answers a ON a.run_id = r.id
+          LEFT JOIN eval_judgments j ON j.answer_id = a.id
+          WHERE a.no = ? AND r.question_set = ? ORDER BY r.stamp, r.model""", (no, qset)).fetchall()
+    out = []
+    for r in rows:
+        d = json.loads(r["data"])
+        out.append({"run_id": r["run_id"], "stamp": r["stamp"], "model": r["model"],
+                    "git_commit": r["git_commit"], "change_note": r["change_note"], "answer_id": r["answer_id"],
+                    "answer": d,
+                    "judgment": {"verdict": r["verdict"], "note": r["note"], "judge": r["judge"]} if r["verdict"] else None})
+    return out
+
+
+def set_change_note(stamp: str, note: str) -> int:
+    """같은 실행 시각의 모든 모델에 변경 메모를 적는다. 바뀐 행 수."""
+    init()
+    with _conn() as con:
+        return con.execute("UPDATE eval_runs SET change_note=? WHERE stamp=?", (note.strip(), stamp)).rowcount
