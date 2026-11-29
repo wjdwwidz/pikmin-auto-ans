@@ -126,7 +126,7 @@ def answers(stamp: str):
     init()
     with _conn() as con:
         rows = con.execute("""
-          SELECT r.model, a.id, a.data, j.verdict, j.note, j.judge, j.updated_at
+          SELECT r.id AS run_id, r.model, a.id, a.data, j.verdict, j.note, j.judge, j.updated_at
           FROM eval_runs r JOIN eval_answers a ON a.run_id = r.id
           LEFT JOIN eval_judgments j ON j.answer_id = a.id
           WHERE r.stamp = ? ORDER BY r.model, a.no""", (stamp,)).fetchall()
@@ -134,6 +134,7 @@ def answers(stamp: str):
     for r in rows:
         d = json.loads(r["data"])
         d["answer_id"] = r["id"]
+        d["run_id"] = r["run_id"]
         d["judgment"] = ({"verdict": r["verdict"], "note": r["note"], "judge": r["judge"], "updated_at": r["updated_at"]}
                          if r["verdict"] else None)
         out.setdefault(r["model"], []).append(d)
