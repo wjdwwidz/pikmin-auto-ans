@@ -180,7 +180,7 @@ function renderEvalSummary() {
     for (const [model, list] of Object.entries(evalData[st]?.results || {})) {
       const j = list.map(r => r.judgment).filter(Boolean);
       const n = (v) => j.filter(x => x.verdict === v).length;
-      rows.push(`<tr><td>${esc(model)} · ${k + 1}회 <span class="small">(ID: ${list[0]?.run_id ?? "-"} · ${esc(st)})</span></td>
+      rows.push(`<tr><td>${esc(model)} · ${k + 1}회 <span class="small">(실행 ID: ${list[0]?.run_id ?? "-"} · ${esc(st)})</span></td>
         <td><span class="verdict v-O">O</span> ${n("O")}</td><td><span class="verdict v-△">△</span> ${n("△")}</td><td><span class="verdict v-X">X</span> ${n("X")}</td>
         <td class="small">미판정 ${list.length - j.length} · 사람 확정 ${j.filter(x => x.judge === "사람").length}/${list.length}</td></tr>`);
     }
@@ -250,7 +250,7 @@ function renderEvalDetail() {
     <div class="label">모델 답변 (${rows.length}개)</div>
     <div class="answers">${rows.map(({run, stamp, model, r}) => `
       <div class="ans">
-        <h3>${esc(model)} · ${run}회 <span class="small" title="${esc(stamp)}">(ID: ${r.run_id ?? "-"})</span></h3>
+        <h3>${esc(model)} · ${run}회 <span class="small" title="${esc(stamp)}">(실행 ID: ${r.run_id ?? "-"} · 답변 ID: ${r.answer_id ?? "-"})</span></h3>
         ${r.error ? `<div class="bad">오류: ${esc(r.error)}</div>` : `
         <span class="pill ${esc(r.status)}">${esc(r.status)}</span>
         ${r.suggested && r.suggested !== r.category ? `<span class="small">추천 ${esc(r.suggested)}</span>` : ""}
