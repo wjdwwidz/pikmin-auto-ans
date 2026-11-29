@@ -17,6 +17,9 @@ SOURCES = json.loads((ROOT / "data" / "sources.json").read_text(encoding="utf-8"
 NEWS_URL = "https://pikminbloom.com/ko/news"
 # 출처 질문 판별: 모델 판단이 흔들려서, 이런 단어가 있으면 서버가 출처 질문으로 본다
 SOURCE_RE = r"주소|링크|url|원문|출처|홈페이지|사이트"
+# 어느 카테고리 문서에도 없는 문의에 보내는 고정 안내 (다른 창구를 안내하지 않는다)
+OUT_OF_SCOPE_REPLY = ("문의하신 내용은 이 챗봇이 안내하는 Pikmin Bloom 공식 공지·도움말 범위에 포함되어 있지 않아 "
+                      "이 창구에서는 안내해 드리기 어려워요. 양해 부탁드립니다.")
 
 CATEGORIES = {
     "cave-update": {
@@ -336,6 +339,13 @@ def draft_answer(category: str, question: str, history: list[tuple[str, str]],
     if not (sug in CATEGORIES and sug != category) and other_topic:
         sug = first_sug
     result["suggested_category"] = sug
+
+    # 어느 카테고리에도 없는 문의는 모델 초안 대신 정해진 안내 문구로 답한다.
+    # (모델이 '다른 지원 창구를 이용하라'처럼 문서에 없는 창구를 지어내는 것을 막는다)
+    # 주제는 문서에 있고 세부만 없는 out_of_scope(추천 카테고리가 있음)는 기본 정보 안내가 필요해 모델 초안을 쓴다.
+    if result["status"] == "out_of_scope" and sug not in CATEGORIES:
+        result["draft"] = OUT_OF_SCOPE_REPLY
+        result["citations"] = []
 
     # 모델이 문단을 나누지 않고 한 덩어리로 쓴 경우, 서버가 2문장씩 문단으로 나눈다.
     result["draft"] = paragraphize(result["draft"])
