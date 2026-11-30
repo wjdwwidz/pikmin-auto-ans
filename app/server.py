@@ -229,3 +229,20 @@ def admin_eval_note(stamp: str, body: ChangeNote, admin: str | None = Cookie(Non
     if not EVAL_STAMP.match(stamp) or not evaldb.set_change_note(stamp, body.note):
         raise HTTPException(404, "평가 결과를 찾을 수 없습니다.")
     return {"ok": True}
+
+
+@app.get("/api/admin/eval-batches")
+def admin_eval_batches(admin: str | None = Cookie(None)):
+    """평가 묶음 목록 (같은 설정으로 연달아 돌린 실행들을 한 묶음으로)."""
+    require_admin(admin)
+    return [{**{k: b[k] for k in ("id", "label", "change_note", "question_set", "judge", "stamps", "models")},
+             "run_ids": [r["id"] for r in b["runs"]]}
+            for b in evaldb.batches()]
+
+
+@app.post("/api/admin/eval-batches/{batch_id}/note")
+def admin_eval_batch_note(batch_id: int, body: ChangeNote, admin: str | None = Cookie(None)):
+    require_admin(admin)
+    if not evaldb.set_batch_note(batch_id, body.note):
+        raise HTTPException(404, "평가 묶음을 찾을 수 없습니다.")
+    return {"ok": True}

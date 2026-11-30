@@ -20,6 +20,12 @@ VERDICTS = ("O", "△", "X")
 HUMAN = "사람"
 
 SCHEMA = """
+CREATE TABLE IF NOT EXISTS eval_batches (
+  id INTEGER PRIMARY KEY,
+  label TEXT NOT NULL DEFAULT '',        -- 예) 묶음 9
+  change_note TEXT NOT NULL DEFAULT '',  -- 이 묶음 전에 무엇을 바꿨는지
+  created_at TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS eval_runs (
   id INTEGER PRIMARY KEY,
   stamp TEXT NOT NULL,            -- 실행 시각 (결과 파일 이름)
@@ -73,10 +79,20 @@ def init():
         for col in ("git_commit", "change_note"):  # 예전 DB 파일에 컬럼 추가
             if col not in cols:
                 con.execute(f"ALTER TABLE eval_runs ADD COLUMN {col} TEXT NOT NULL DEFAULT ''")
+        if "batch_id" not in cols:  # 평가 묶음: 같은 설정으로 연달아 돌린 실행들
+            con.execute("ALTER TABLE eval_runs ADD COLUMN batch_id INTEGER REFERENCES eval_batches(id)")
+        # 묶음이 없는 실행(묶음 기능 전에 가져온 것)은 실행 시각마다 한 묶음으로
+        for (stamp,) in con.execute("SELECT DISTINCT stamp FROM eval_runs WHERE batch_id IS NULL ORDER BY stamp").fetchall():
+            note = con.execute("SELECT change_note FROM eval_runs WHERE stamp=? LIMIT 1", (stamp,)).fetchone()[0]
+            bid = con.execute("INSERT INTO eval_batches (change_note, created_at) VALUES (?,?)", (note, _now())).lastrowid
+            con.execute("UPDATE eval_batches SET label=? WHERE id=?", (f"묶음 {bid}", bid))
+            con.execute("UPDATE eval_runs SET batch_id=? WHERE stamp=?", (bid, stamp))
 
 
 def question_set(cases: int) -> str:
-    return "48문항" if cases >= 48 else f"{cases}문항(구버전)"
+    if cases >= 48:
+        return "48문항"
+    return "30문항(구버전)" if cases == 30 else f"{cases}문항(일부)"
 
 
 # 답변 JSON에서 저장할 필드 (평가 스크립트 버전마다 조금씩 다르다)
@@ -85,10 +101,58 @@ KEEP = ("no", "category", "question", "type", "expect_status", "expect_suggested
         "score", "seconds", "usage", "judge_issue", "error")
 
 
-def import_file(path: Path, git_commit: str = "", change_note: str = "") -> list[str]:
+def new_batch(change_note: str = "") -> int:
+    """평가 묶음을 만든다. 같은 설정으로 여러 번 돌린 실행을 하나로 본다."""
+    init()
+    with _conn() as con:
+        bid = con.execute("INSERT INTO eval_batches (change_note, created_at) VALUES (?,?)",
+                          (change_note.strip(), _now())).lastrowid
+        con.execute("UPDATE eval_batches SET label=? WHERE id=?", (f"묶음 {bid}", bid))
+    return bid
+
+
+def group_runs(stamps: list[str], change_note: str = "") -> int:
+    """이미 있는 실행들(stamps)을 새 묶음으로 묶는다. 비게 된 예전 묶음은 지운다."""
+    bid = new_batch(change_note)
+    with _conn() as con:
+        for st in stamps:
+            con.execute("UPDATE eval_runs SET batch_id=?, change_note=? WHERE stamp=?", (bid, change_note.strip(), st))
+        con.execute("DELETE FROM eval_batches WHERE id NOT IN (SELECT DISTINCT batch_id FROM eval_runs WHERE batch_id IS NOT NULL)")
+    return bid
+
+
+def set_batch_note(batch_id: int, note: str) -> bool:
+    init()
+    with _conn() as con:
+        n = con.execute("UPDATE eval_batches SET change_note=? WHERE id=?", (note.strip(), batch_id)).rowcount
+        con.execute("UPDATE eval_runs SET change_note=? WHERE batch_id=?", (note.strip(), batch_id))
+    return bool(n)
+
+
+def batches():
+    """평가 묶음 목록 (최신 먼저). 묶음마다 실행(시각×모델)과 판정 집계."""
+    runs_ = runs()
+    init()
+    with _conn() as con:
+        rows = con.execute("SELECT * FROM eval_batches ORDER BY id DESC").fetchall()
+    out = []
+    for b in rows:
+        rs = sorted([r for r in runs_ if r["batch_id"] == b["id"]], key=lambda r: (r["stamp"], r["model"]))
+        if not rs:
+            continue
+        out.append({"id": b["id"], "label": b["label"], "change_note": b["change_note"],
+                    "question_set": rs[0]["question_set"], "judge": rs[0]["judge_model"],
+                    "stamps": sorted({r["stamp"] for r in rs}), "models": sorted({r["model"] for r in rs}),
+                    "runs": rs})
+    return out
+
+
+def import_file(path: Path, git_commit: str = "", change_note: str = "", batch_id: int | None = None) -> list[str]:
     """eval/results/eval-<stamp>.json 하나를 가져온다. 이미 있는 (실행, 모델)은 건너뛴다.
     실행 때 judge 모델이 '내용'을 채점했으면 그 결과를 판정자 = 그 모델로 넣는다."""
     init()
+    if batch_id is None:  # 묶음을 지정하지 않으면 이 파일 하나로 새 묶음
+        batch_id = new_batch(change_note)
     stamp = path.stem.removeprefix("eval-")
     data = json.loads(path.read_text(encoding="utf-8"))
     judge_model = data.get("judge") or ""
@@ -98,9 +162,9 @@ def import_file(path: Path, git_commit: str = "", change_note: str = "") -> list
             if con.execute("SELECT 1 FROM eval_runs WHERE stamp=? AND model=?", (stamp, model)).fetchone():
                 continue
             cur = con.execute(
-                "INSERT INTO eval_runs (stamp, model, question_set, cases, judge_model, git_commit, change_note, imported_at)"
-                " VALUES (?,?,?,?,?,?,?,?)",
-                (stamp, model, question_set(len(rows)), len(rows), judge_model, git_commit, change_note, _now()))
+                "INSERT INTO eval_runs (stamp, model, question_set, cases, judge_model, git_commit, change_note, imported_at, batch_id)"
+                " VALUES (?,?,?,?,?,?,?,?,?)",
+                (stamp, model, question_set(len(rows)), len(rows), judge_model, git_commit, change_note, _now(), batch_id))
             run_id = cur.lastrowid
             for r in rows:
                 a = con.execute("INSERT INTO eval_answers (run_id, no, data) VALUES (?,?,?)",
@@ -176,15 +240,18 @@ def history(no: int, qset: str = "48문항"):
     init()
     with _conn() as con:
         rows = con.execute("""
-          SELECT r.id AS run_id, r.stamp, r.model, r.git_commit, r.change_note,
+          SELECT r.id AS run_id, r.stamp, r.model, r.git_commit, r.batch_id,
+                 COALESCE(b.change_note, r.change_note) AS change_note, COALESCE(b.label, '') AS batch_label,
                  a.id AS answer_id, a.data, j.verdict, j.note, j.judge
           FROM eval_runs r JOIN eval_answers a ON a.run_id = r.id
+          LEFT JOIN eval_batches b ON b.id = r.batch_id
           LEFT JOIN eval_judgments j ON j.answer_id = a.id
           WHERE a.no = ? AND r.question_set = ? ORDER BY r.stamp, r.model""", (no, qset)).fetchall()
     out = []
     for r in rows:
         d = json.loads(r["data"])
         out.append({"run_id": r["run_id"], "stamp": r["stamp"], "model": r["model"],
+                    "batch_id": r["batch_id"], "batch_label": r["batch_label"],
                     "git_commit": r["git_commit"], "change_note": r["change_note"], "answer_id": r["answer_id"],
                     "answer": d,
                     "judgment": {"verdict": r["verdict"], "note": r["note"], "judge": r["judge"]} if r["verdict"] else None})
