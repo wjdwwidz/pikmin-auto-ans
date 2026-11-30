@@ -1,6 +1,6 @@
 # 🌱 Pikmin Bloom QnA 챗봇 
 
-🔗 **챗봇 바로가기**: https://web-production-60060969.up.railway.app/
+🔗 **챗봇 바로가기**: [click](https://web-production-60060969.up.railway.app/)
 
 #### Pikmin Bloom 누구나 쉽게 즐기자 ! 🎵
 
@@ -15,12 +15,12 @@
 <th>다른 페이지로 넘어가야 하는 링크 예시</th>
 </tr>
 <tr>
-<td>공식 뉴스<br><sub>비밀 동굴 업데이트 공지</sub></td>
-<td><img src="docs/images/link-news-to-faq.png" width="560"><br><sub>→ '여기'를 눌러 도움말 FAQ로 이동</sub></td>
-</tr>
-<tr>
 <td>도움말 FAQ<br><sub>비밀 동굴</sub></td>
 <td><img src="docs/images/link-faq-to-faq.png" width="560"><br><sub>→ '연동 특전 안내 글'을 눌러 또 다른 FAQ로 이동</sub></td>
+</tr>
+<tr>
+<td>공식 뉴스<br><sub>비밀 동굴 업데이트 공지</sub></td>
+<td><img src="docs/images/link-news-to-faq.png" width="560"><br><sub>→ '여기'를 눌러 도움말 FAQ로 이동</sub></td>
 </tr>
 </table>
 
@@ -36,7 +36,20 @@
 #### < 채팅 화면 > 
 문의할 카테고리를 고르고 질문하면 답변을 받습니다.
 
-<img src="docs/images/chat-flow.png" height="442">
+<table>
+<tr>
+<th>질문하고 답변 받기</th>
+<th>다른 카테고리에서 꼬리질문</th>
+</tr>
+<tr>
+<td><img src="docs/images/chat-answer.png" height="442"></td>
+<td><img src="docs/images/chat-followup.png" height="442"></td>
+</tr>
+<tr>
+<td><sub>공지·FAQ를 근거로 답변</sub></td>
+<td><sub>'카테고리 다시 고르기'로 카테고리를 바꿔 질문하고, 이어서 꼬리질문</sub></td>
+</tr>
+</table>
 
 
 초기 진입시 카테고리 선택 → 질문 → 답변 순서로 진행됩니다.
@@ -69,16 +82,25 @@ AI의 내부 판단(상태, 근거 번호)은 고객에게 보이지 않습니�
   - `review`모드는 관리자가 AI답변을 검토, 승인한 뒤에 고객에게 전송합니다.
 
 
-- AI 초안과 판단(`status`), 근거 섹션과 원문 링크를 확인하고, 답변을 고쳐 승인하거나 초안을 다시 만듭니다.
+- AI는 답변마다 판단 상태를 함께 냅니다: 바로 사용 가능(`ok`) / 확인 필요(`needs_review`) / 되묻기 권장(`ask_clarify`) / 범위 밖(`out_of_scope`). 목록에서 상태 배지로 문의를 구분하고, 환불처럼 사람 판단이 필요한 문의는 AI가 적은 확인 이유와 함께 보입니다.
+- AI 초안, 근거 섹션과 원문 링크를 확인하고, 답변을 고쳐 승인하거나 초안을 다시 만듭니다.
 
-
-<img src="docs/images/admin.png" width="800">
+<img src="docs/images/admin-needs-review.png" width="800">
 
 #### < 평가 결과 탭 > (로컬 전용)
 `make eval`로 돌린 평가 결과를 보고 답변 '내용'을 판정합니다.
 - 같은 설정으로 연달아 돌린 실행(기본 2회)을 **평가 묶음** 하나로 묶어, 묶음을 골라 문항마다 정답 세트(기대 status·답변 요지·근거)와 모델 답변을 나란히 비교합니다. 묶음 합계와 회차별 O/△/X를 함께 봅니다.
 - 답변마다 O / △ / X와 메모를 고르고 문항별 '저장'으로 평가 DB에 기록합니다. '판정 확인 필요' 필터로 사람이 아직 확정하지 않은 답변만 볼 수 있습니다.
-- '문항 이력'에서 한 문항이 묶음을 거치며 어떻게 바뀌었는지(판정 흐름, 묶음 전 변경 내용)를 시간순으로 봅니다.
+
+<img src="docs/images/admin-eval.png" width="800">
+
+#### < 문항 이력 >
+문항을 열고 '이 문항 이력 보기'를 누르면, 그 문항의 답변과 판정이 평가 묶음을 거치며 어떻게 바뀌었는지 오래된 순으로 봅니다.
+- **판정 흐름**: 답변별 O / △ / X를 한 줄로 보여 줍니다(`·`은 아직 판정하지 않은 답변). 아래 예시는 #1 "비밀 동굴 언제 열려요?"의 이력입니다.
+- **묶음 전 변경**: 묶음마다 무엇을 바꾸고 돌렸는지 적은 메모(`make eval NOTE="..."`)가 함께 보여, 어떤 수정이 판정을 바꿨는지 확인할 수 있습니다.
+- 정렬 기준은 답변 ID가 아니라 실행 시각입니다. 같은 정답 세트(예: 48문항)의 묶음끼리만 비교합니다.
+
+<img src="docs/images/admin-eval-history.png" width="800">
 
 ## 구조
 
@@ -124,7 +146,7 @@ make eval MODELS=gpt-4.1-mini NOTE="무엇을 바꿨는지"   # 2회 실행(한 
 ```
 
 - 상태·근거실재·정답근거·해석표시는 스크립트가 정답 세트와 값을 비교해 자동 채점합니다.
-- 내용은 OpenAI 모델에 맡기지 않고, 평가 대상과 다른 계열인 Claude Opus 5.5가 1차 판정한 뒤 사람이 최종 판정합니다 (같은 계열 모델이 채점하면 후하게 나올 수 있어서).
+- 내용은 OpenAI 모델에 맡기지 않고, 평가 대상과 다른 계열인 Claude Opus 5.5가 1차 판정한 뒤 사람이 최종 판정합니다.
 - 결과는 로컬 평가 DB(`data/eval.db`)에 저장하고, 관리자 화면 '평가 결과' 탭에서 판정합니다. AI 답변은 실행마다 달라지므로 같은 설정으로 2회씩 실행합니다.
 
 | 항목   | 무엇을 보나                                         |
