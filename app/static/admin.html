@@ -21,6 +21,8 @@
   .ok{background:var(--ok)} .needs_review{background:var(--warn)} .ask_clarify{background:var(--ask)} .out_of_scope{background:#6c5ce7}
   .card { background:#fff; border:1px solid var(--line); border-radius:10px; padding:16px; }
   .label { font-size:12px; color:#666; margin:14px 0 4px; }
+  .label-row { display:flex; justify-content:space-between; align-items:center; gap:8px; }
+  .label-row button { padding:4px 10px; font-size:12px; }
   .question { white-space:pre-wrap; background:#f3f3f3; border-radius:8px; padding:10px; }
   textarea { width:100%; min-height:170px; padding:10px; font-size:15px; line-height:1.55; border:1px solid var(--line); border-radius:8px; font-family:inherit; }
   ul { margin:4px 0; padding-left:20px; font-size:14px; }
@@ -245,8 +247,8 @@ function renderEvalDetail() {
     return v == null ? "" : `<span class="chip ${v ? "" : "x"}">${label} ${v ? "O" : "X"}</span>`;
   }).join("");
   $("#edetail").innerHTML = `
-    <div class="label">문항 #${c.no} · ${esc(cats[c.category] || c.category)}
-      <button class="sec" id="histbtn" style="float:right;padding:4px 10px;font-size:12px">이 문항 이력 보기</button></div>
+    <div class="label label-row"><span>문항 #${c.no} · ${esc(cats[c.category] || c.category)}</span>
+      <button class="sec" id="histbtn">이 문항 이력 보기</button></div>
     <div class="question">${esc(c.question)}</div>
     <div class="label">정답 세트</div>
     <div class="expect">
@@ -345,8 +347,8 @@ async function renderHistory(no) {
       </summary><div class="draft" style="margin-top:8px">${esc(a.draft)}</div></details>`;
   }
   $("#edetail").innerHTML = `
-    <div class="label">문항 #${no} 이력 · ${esc(cats[last.category] || last.category)}
-      <button class="sec" id="backbtn" style="float:right;padding:4px 10px;font-size:12px">비교 보기로</button></div>
+    <div class="label label-row"><span>문항 #${no} 이력 · ${esc(cats[last.category] || last.category)}</span>
+      <button class="sec" id="backbtn">비교 보기로</button></div>
     <div class="question">${esc(last.question)}</div>
     <div class="label">기대 답변 요지 (최신 정답 세트)</div><div>${esc(last.expect)}</div>
     <div class="label">판정 흐름 (오래된 순)</div><div class="hist-dots">${hist.map(dot).join("")}</div>
