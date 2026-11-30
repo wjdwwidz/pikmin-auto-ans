@@ -25,8 +25,8 @@ models:          ## OpenAI 계정에서 쓸 수 있는 GPT 모델 목록
 reset-db:        ## 로컬 문의 전부 삭제 (data/app.db 삭제, 서버 끄고 실행. PostgreSQL은 해당 없음)
 	rm -f data/app.db
 
-eval:            ## 모델 평가. 예) make eval MODELS=gpt-4.1-mini NOTE="무엇을 바꿨는지" (EFFORT=low LIMIT=3 JUDGE=...)
-	$(PY) -m eval.run --models "$(MODELS)" --judge "$(JUDGE)" --note "$(NOTE)" $(if $(LIMIT),--limit $(LIMIT),) $(if $(EFFORT),--effort $(EFFORT),)
+eval:            ## 모델 평가(기본 2회 = 한 묶음). 예) make eval MODELS=gpt-4.1-mini NOTE="무엇을 바꿨는지" (REPEAT=1 EFFORT=low LIMIT=3 JUDGE=...)
+	$(PY) -m eval.run --models "$(MODELS)" --judge "$(JUDGE)" --note "$(NOTE)" --repeat $(or $(REPEAT),2) $(if $(LIMIT),--limit $(LIMIT),) $(if $(EFFORT),--effort $(EFFORT),)
 
 eval-import:     ## eval/results의 결과 파일을 평가 DB(data/eval.db)로 가져오기 (이미 있는 건 건너뜀)
 	$(PY) -m eval.import_results
