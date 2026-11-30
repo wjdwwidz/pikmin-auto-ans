@@ -1,6 +1,6 @@
 # 🌱 Pikmin Bloom QnA 챗봇 
 
-🔗 **챗봇 바로가기**: https://web-production-60060969.up.railway.app/
+🔗 **챗봇 바로가기**: [click](https://web-production-60060969.up.railway.app/)
 
 #### Pikmin Bloom 누구나 쉽게 즐기자 ! 🎵
 
@@ -15,12 +15,12 @@
 <th>다른 페이지로 넘어가야 하는 링크 예시</th>
 </tr>
 <tr>
-<td>공식 뉴스<br><sub>비밀 동굴 업데이트 공지</sub></td>
-<td><img src="docs/images/link-news-to-faq.png" width="560"><br><sub>→ '여기'를 눌러 도움말 FAQ로 이동</sub></td>
-</tr>
-<tr>
 <td>도움말 FAQ<br><sub>비밀 동굴</sub></td>
 <td><img src="docs/images/link-faq-to-faq.png" width="560"><br><sub>→ '연동 특전 안내 글'을 눌러 또 다른 FAQ로 이동</sub></td>
+</tr>
+<tr>
+<td>공식 뉴스<br><sub>비밀 동굴 업데이트 공지</sub></td>
+<td><img src="docs/images/link-news-to-faq.png" width="560"><br><sub>→ '여기'를 눌러 도움말 FAQ로 이동</sub></td>
 </tr>
 </table>
 
@@ -36,7 +36,20 @@
 #### < 채팅 화면 > 
 문의할 카테고리를 고르고 질문하면 답변을 받습니다.
 
-<img src="docs/images/chat-flow.png" height="442">
+<table>
+<tr>
+<th>질문하고 답변 받기</th>
+<th>다른 카테고리에서 꼬리질문</th>
+</tr>
+<tr>
+<td><img src="docs/images/chat-answer.png" height="442"></td>
+<td><img src="docs/images/chat-followup.png" height="442"></td>
+</tr>
+<tr>
+<td><sub>공지·FAQ를 근거로 답변</sub></td>
+<td><sub>'카테고리 다시 고르기'로 카테고리를 바꿔 질문하고, 이어서 꼬리질문</sub></td>
+</tr>
+</table>
 
 
 초기 진입시 카테고리 선택 → 질문 → 답변 순서로 진행됩니다.
