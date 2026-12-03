@@ -127,6 +127,15 @@ AI의 내부 판단(상태, 근거 번호)은 고객에게 보이지 않습니�
 **기술 스택**: `Python 3.13`, `FastAPI`, `OpenAI API` (gpt-4.1-mini), `PostgreSQL`, `JS`
 - DB: 배포 환경은 PostgreSQL을 씁니다. `DATABASE_URL`이 없으면 로컬 개발·테스트용 SQLite 파일로 동작합니다.
 
+## 공지 수집 자동화
+
+```
+공지 목록 API (/post/api/blog.list)로 최신 공지 N개의 주소를 받음
+  → 각 공지 페이지 HTML을 받음 (본문이 서버 HTML에 들어 있어 브라우저 없이 HTTP 요청만 사용)
+  → 처음 보는 공지 → data/raw/news-<페이지 이름>_<날짜>.html 로 저장
+  → 이미 받은 공지 → 본문(<main>)이 바뀐 경우에만 새 날짜로 하나 더 저장 (덮어쓰지 않음)
+```
+
 ## 실행 방법
 
 ```bash
