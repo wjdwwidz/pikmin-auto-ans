@@ -93,7 +93,7 @@ CATEGORIES = {
 - 보상 미지급, 결제·환불 요청은 status를 "needs_review"로 둔다.""",
     },
     "holiday-event": {
-        "label": "홀리데이 이벤트",
+        "label": "12월 신규 데코피크민",
         "thumbnail": "https://lh3.googleusercontent.com/gSUglfgOMqw8FW08AqPS-ozCcqIQCQifRir43-xaoEjfY1rFuicjHlXrJvS1Ip5TkQxVnY5wFFZVT9tkFi2eXkIKtu8XCiU4cJA7sBQ5BA=w800-e365",
         "scope": "2026년 12월 홀리데이 이벤트(핸드벨 데코피크민) 일정·보상",
         "topics": "이벤트 기간, 도전 임무·핸드벨 데코피크민 모종, 프리미엄 이벤트 패스, 얼리 버드 보너스, 스노 글로브 임무·Mii 코스튬, "
