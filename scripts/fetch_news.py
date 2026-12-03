@@ -5,6 +5,8 @@
 - 이미 받은 공지라도 본문(<main>)이 바뀌었으면 새 날짜로 하나 더 저장 (덮어쓰지 않음, data/raw/README.md 규칙)
 - 같은 날 이미 저장한 파일이 있으면 건너뜀
 - 요약(data/policy)·sources.json 반영은 사람이 직접 한다.
+  예외: 본문에 '스테이지 1 … 1.1 …' 임무 목록이 있으면 scripts/stage_table.py가 표 이미지를 만들어
+  그 공지의 요약 문서에 섹션으로 넣는다 (Claude Code로 정리, 원문 대조 검사 통과 시에만).
 
 사용: python scripts/fetch_news.py [--limit 5] [--notify]
 환경 변수 RAW_DIR 로 저장 폴더를 바꿀 수 있다 (테스트용).
@@ -65,7 +67,7 @@ def main() -> int:
 
     today = datetime.now(KST).strftime("%Y-%m-%d")
     RAW_DIR.mkdir(parents=True, exist_ok=True)
-    new, changed, failed = [], [], []
+    new, changed, failed, tables = [], [], [], []
 
     for post in latest_posts(args.limit):
         slug = post["url"].rstrip("/").split("/")[-1]
@@ -87,16 +89,23 @@ def main() -> int:
         else:
             new.append(f"{slug} — {title}")
         out.write_text(page, encoding="utf-8")
+        try:  # 표 만들기 실패가 공지 저장을 막지 않게
+            import stage_table
+            if msg := stage_table.process(out):
+                tables.append(msg)
+        except Exception as e:
+            tables.append(f"표 만들기 실패({slug}): {e}")
 
     print(f"[{datetime.now(KST):%Y-%m-%d %H:%M}] 최신 {args.limit}개 확인 → {RAW_DIR}")
-    for label, items in (("새 공지", new), ("내용 바뀜", changed), ("실패", failed)):
+    for label, items in (("새 공지", new), ("내용 바뀜", changed), ("실패", failed), ("스테이지 표", tables)):
         for it in items:
             print(f"  {label}: {it}")
     if not (new or changed or failed):
         print("  변경 없음")
 
     if args.notify and (new or changed):
-        notify(f"새 공지 {len(new)}개, 바뀐 공지 {len(changed)}개를 data/raw에 저장했습니다.")
+        notify(f"새 공지 {len(new)}개, 바뀐 공지 {len(changed)}개를 data/raw에 저장했습니다."
+               + (f" 스테이지 표: {len(tables)}건 (로그 확인)" if tables else ""))
     return 1 if failed else 0
 
 
