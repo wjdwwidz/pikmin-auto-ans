@@ -37,7 +37,7 @@ fetch-news:      ## 공지 최신 5개를 확인해 새 글·바뀐 글을 data/
 NEWS_PLIST := $(HOME)/Library/LaunchAgents/com.pikmin-auto-ans.fetch-news.plist
 NEWS_LOG   := $(HOME)/Library/Logs/pikmin-fetch-news.log
 
-news-schedule:   ## (macOS) 매일 오전 10시에 fetch-news 자동 실행 등록 + 새 공지면 알림. 로그: ~/Library/Logs/pikmin-fetch-news.log
+news-schedule:   ## (macOS) 30분마다 fetch-news 자동 실행 등록 + 새 공지면 알림. 로그: ~/Library/Logs/pikmin-fetch-news.log
 	@mkdir -p $(dir $(NEWS_PLIST))
 	@printf '%s\n' '<?xml version="1.0" encoding="UTF-8"?>' \
 	'<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">' \
@@ -45,13 +45,13 @@ news-schedule:   ## (macOS) 매일 오전 10시에 fetch-news 자동 실행 등�
 	'<key>Label</key><string>com.pikmin-auto-ans.fetch-news</string>' \
 	'<key>ProgramArguments</key><array><string>$(CURDIR)/$(PY)</string><string>$(CURDIR)/scripts/fetch_news.py</string><string>--notify</string></array>' \
 	'<key>WorkingDirectory</key><string>$(CURDIR)</string>' \
-	'<key>StartCalendarInterval</key><dict><key>Hour</key><integer>10</integer><key>Minute</key><integer>0</integer></dict>' \
+	'<key>StartInterval</key><integer>1800</integer>' \
 	'<key>StandardOutPath</key><string>$(NEWS_LOG)</string>' \
 	'<key>StandardErrorPath</key><string>$(NEWS_LOG)</string>' \
 	'</dict></plist>' > "$(NEWS_PLIST)"
 	@launchctl bootout gui/$$(id -u) "$(NEWS_PLIST)" 2>/dev/null || true
 	launchctl bootstrap gui/$$(id -u) "$(NEWS_PLIST)"
-	@echo "등록됨: 매일 오전 10:00 (꺼져 있던 시간은 깨어난 뒤 실행). 지금 한 번 돌리기: launchctl kickstart gui/$$(id -u)/com.pikmin-auto-ans.fetch-news"
+	@echo "등록됨: 30분마다 (잠자기 중 놓친 실행은 깨어난 뒤 한 번 실행). 지금 한 번 돌리기: launchctl kickstart gui/$$(id -u)/com.pikmin-auto-ans.fetch-news"
 
 news-unschedule: ## (macOS) 자동 실행 해제
 	-launchctl bootout gui/$$(id -u) "$(NEWS_PLIST)"
