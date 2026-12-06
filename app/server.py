@@ -14,7 +14,6 @@ from pathlib import Path
 
 from fastapi import BackgroundTasks, Cookie, FastAPI, HTTPException, Response
 from fastapi.responses import FileResponse
-from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from app import db, evaldb, llm
@@ -31,9 +30,6 @@ ADMIN_TOKENS: set[str] = set()  # 로그인한 관리자 세션 (서버 재시�
 
 db.init()
 app = FastAPI()
-# scripts/stage_table.py가 만든 표 이미지 (요약 문서의 ![..](/generated/..) 줄이 가리킴)
-(STATIC / "generated").mkdir(exist_ok=True)
-app.mount("/generated", StaticFiles(directory=STATIC / "generated"), name="generated")
 
 
 # ---------- AI 초안 (백그라운드) ----------
