@@ -37,13 +37,13 @@ fetch-news:      ## 공지 최신 5개를 확인해 새 글·바뀐 글을 data/
 NEWS_PLIST := $(HOME)/Library/LaunchAgents/com.pikmin-auto-ans.fetch-news.plist
 NEWS_LOG   := $(HOME)/Library/Logs/pikmin-fetch-news.log
 
-news-schedule:   ## (macOS) 30분마다 fetch-news 자동 실행 등록 + 새 공지면 알림. 로그: ~/Library/Logs/pikmin-fetch-news.log
+news-schedule:   ## (macOS) 30분마다 fetch-news 자동 실행 등록 + 새 공지면 알림·요약 초안 PR(dev). 로그: ~/Library/Logs/pikmin-fetch-news.log
 	@mkdir -p $(dir $(NEWS_PLIST))
 	@printf '%s\n' '<?xml version="1.0" encoding="UTF-8"?>' \
 	'<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">' \
 	'<plist version="1.0"><dict>' \
 	'<key>Label</key><string>com.pikmin-auto-ans.fetch-news</string>' \
-	'<key>ProgramArguments</key><array><string>$(CURDIR)/$(PY)</string><string>$(CURDIR)/scripts/fetch_news.py</string><string>--notify</string></array>' \
+	'<key>ProgramArguments</key><array><string>$(CURDIR)/$(PY)</string><string>$(CURDIR)/scripts/fetch_news.py</string><string>--notify</string><string>--pr</string></array>' \
 	'<key>WorkingDirectory</key><string>$(CURDIR)</string>' \
 	'<key>StartInterval</key><integer>1800</integer>' \
 	'<key>StandardOutPath</key><string>$(NEWS_LOG)</string>' \
