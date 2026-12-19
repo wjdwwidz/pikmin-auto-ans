@@ -23,6 +23,7 @@ OUT_OF_SCOPE_REPLY = ("문의하신 내용은 이 챗봇이 안내하는 Pikmin 
 
 CATEGORIES = {
     "cave-update": {
+        "added": "2026-11-26",  # 카테고리를 넣은 날 (챗봇 목록의 최신순 기준)
         "label": "동굴 업데이트",
         "thumbnail": "https://lh3.googleusercontent.com/tWWfDmQwZIkMDbd1C55n5hSGdiFpCQOBu9oS7J0ZmwimkI5-IF5X1eLzIyxGbUwMTMJlYVaPhUinIn7PRXCY7C51S3Fe4g8JWcpd3VQWZRUa=w800-e365",  # 공지 썸네일: 카테고리를 고를 때만 표시
         "scope": "신규 기능 '비밀 동굴'의 이용 방법·규칙, 출시 기념 모종 보너스 이벤트",
@@ -37,6 +38,7 @@ CATEGORIES = {
   답을 단정하지 말고 status를 "ask_clarify"로 두고 어느 GO를 눌렀는지 되묻는다(경우별 차이는 짧게 덧붙여도 된다).""",
     },
     "pikmin4-link": {
+        "added": "2026-11-26",
         "label": "Pikmin 4 연동",
         "topics": "피크민 4 Nintendo Switch 2 Edition 연동 특전(엽서·인형 옷·동굴 지도) 수령, 계획력 포인트, 닌텐도 어카운트 확인·변경, "
                   "정보 재송신, 국가·연령 제한",
@@ -49,6 +51,7 @@ CATEGORIES = {
 - 이미 받은 특전의 재지급, 어카운트 이전·복구 요청은 status를 "needs_review"로 둔다.""",
     },
     "flower-forecast": {
+        "added": "2026-11-27",
         "label": "12월의 빅 플라워 예보",
         "thumbnail": "https://lh3.googleusercontent.com/WiG314D_6EewR4Dd8cr12Pqu8REhfgdh2_vofgv_4JX5WTlI4mrfVU2-I7-ZSbEsJOBnPHt5hX8gWvbmBuR1ze_s2KV9qNopLmj04XB-8fI",
         "scope": "12월 이달의 꽃(애기괭이밥)·빅 플라워 예보·정수·커뮤니티 데이 일정",
@@ -61,6 +64,8 @@ CATEGORIES = {
 - 빅 플라워가 어떤 꽃으로 필지는 '가능성'이다. 확정이나 확률을 말하지 않는다.""",
     },
     "community-day": {
+        "added": "2026-11-30",
+        "listed": False,  # 끝난 이벤트라 첫 화면 목록에서 뺌 (12/12~13 종료)
         "label": "12월 커뮤니티 데이",
         "thumbnail": "https://lh3.googleusercontent.com/97-lwsp1isBfVkAJJLflXbxKP8iko1MlBzLfnyY_CjoTeYT0k36pkPaeOaG_5hOjlXxRhfDrnflz0IccjoRqih0EbEoeoSd9UkfCFI_DNPY=w800-e365",
         "scope": "12월 커뮤니티 데이(12/12~13) 일정·빅 플라워 보너스·꽃 배지·모종 보너스·번들 팩·스페셜 임무 티켓",
@@ -74,6 +79,8 @@ CATEGORIES = {
 - 걸음 수가 늦게 반영되어 배지를 못 받았다는 문의, 배지·임무 보상 미지급, 티켓 환불 요청은 status를 "needs_review"로 둔다.""",
     },
     "partywalk-kobe": {
+        "added": "2026-11-27",
+        "listed": False,  # 끝난 이벤트라 첫 화면 목록에서 뺌 (라이브 11/21~22, 온라인 11/27~29 종료)
         "label": "Pikmin Bloom Journey 고베",
         "thumbnail": "https://lh3.googleusercontent.com/rCrjLRHKq22hlqQzHPEGZwTQxqGleVtfnQzvpWfotqNBA-z2mx-mhSvkFs9p1JwRKXe4hq0-2JAXuth1rV53ddfvvrrIwg6fd0JPviq50UM=w800-e365",
         "scope": "Pikmin Bloom Journey 2026 고베(라이브 이벤트·온라인 Challenge Anywhere)와 사전 이벤트(공식 산책 파티·큰 축제 버섯) 일정·티켓·보상",
@@ -93,6 +100,7 @@ CATEGORIES = {
 - 보상 미지급, 결제·환불 요청은 status를 "needs_review"로 둔다.""",
     },
     "holiday-event": {
+        "added": "2026-11-27",
         "label": "12월 신규 데코피크민",
         "thumbnail": "https://lh3.googleusercontent.com/gSUglfgOMqw8FW08AqPS-ozCcqIQCQifRir43-xaoEjfY1rFuicjHlXrJvS1Ip5TkQxVnY5wFFZVT9tkFi2eXkIKtu8XCiU4cJA7sBQ5BA=w800-e365",
         "scope": "2026년 12월 홀리데이 이벤트(핸드벨 데코피크민) 일정·보상",
@@ -104,6 +112,7 @@ CATEGORIES = {
 - 공지에 없는 확률(랜덤 보상·모종 색 확률), 결제·환불 요청은 status를 "needs_review"로 둔다.""",
     },
     "journey-taipei": {
+        "added": "2026-12-20",
         "label": "Pikmin Bloom Journey 타이베이",
         "thumbnail": "https://lh3.googleusercontent.com/gdG_pFqRTOtFoiY_jKOTsNfYClvqnOn4ShAyCV31SVz79G4nrBaaSZSXj0YEXZrfa3DCY4LSnXfYSa8xywms6APuGtvA2lG_TwhK1oYYIA",
         "scope": "Pikmin Bloom Journey 2027 타이베이(라이브 이벤트·온라인 Challenge Anywhere) 일정·티켓·보상",
@@ -120,6 +129,15 @@ CATEGORIES = {
     },
 }
 
+
+# 챗봇 첫 화면의 카테고리 목록: 최근에 넣은 것부터(넣은 날이 같으면 아래에 적힌 것이 더 최신) MAX_LISTED개까지.
+# 끝난 이벤트는 사람이 그 카테고리에 "listed": False를 적어 목록에서 뺀다. 날짜로 자동 판단하지 않는다
+# (이벤트가 끝나도 보상 수령 기한이 남는 등 '끝났다'의 기준이 공지마다 달라서).
+# 목록에서 빠진 카테고리도 문서는 그대로 쓴다: 다른 카테고리 문의의 2차 찾기·추천 대상이고, 이전 대화의 이름 표시에도 쓰인다.
+MAX_LISTED = 6
+_newest = sorted(enumerate(CATEGORIES), key=lambda x: (CATEGORIES[x[1]]["added"], x[0]), reverse=True)
+CATEGORY_ORDER = [cid for _, cid in _newest]  # 최신순
+LISTED = set([cid for cid in CATEGORY_ORDER if CATEGORIES[cid].get("listed", True)][:MAX_LISTED])  # 챗봇에서 고를 수 있는 카테고리
 
 IMAGE_RE = r"^!\[([^\]]*)\]\((https://[^)\s]+)\)[ \t]*\n?"  # 문서 속 이미지 줄: ![설명](https://...)
 # {섹션 번호: [{"alt", "url"}]} — 답변 근거 섹션의 본문 이미지(정보성)를 채팅 화면에 붙일 때 쓴다.
@@ -278,6 +296,10 @@ PAGES = {_cat: page_urls(_cat) for _cat in CATEGORIES}
 def category_guide(cat: str) -> str:
     """카테고리를 잘못 골랐을 때 초안 끝에 서버가 붙이는 고정 안내 문구."""
     c = CATEGORIES[cat]
+    if cat not in LISTED:  # 첫 화면 목록에 없는 카테고리는 '선택해 달라'고 하지 않고 안내 페이지만 알려 준다
+        return (f'관련 안내: "{c["label"]}"\n'
+                f'아래 안내 페이지를 확인해 주세요.\n'
+                f'{c["guide"]["title"]}: {c["guide"]["url"]}')
     return (f'추천 질문 카테고리: "{c["label"]}"\n'
             f'처음 화면에서 "{c["label"]}"을(를) 선택해 다시 문의해 주시거나, 아래 안내 페이지를 확인해 주세요.\n'
             f'{c["guide"]["title"]}: {c["guide"]["url"]}')
