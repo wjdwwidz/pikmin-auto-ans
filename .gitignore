@@ -22,5 +22,8 @@ data/eval.db
 # 평가 결과
 eval/results/
 
+# 초안 검토용으로 떠 둔 초안·답변 (로컬 전용, 관리자 '초안 검토' 탭)
+data/experiments/
+
 # QA 테스트 케이스·실행 결과 (Google 시트 기준으로 관리)
 qa/

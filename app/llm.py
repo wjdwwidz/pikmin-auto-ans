@@ -116,7 +116,12 @@ SECTION_RE = r"^#{2,3} ([A-Z]{1,2}-\d{2}) (.+)$"  # "## S-05 제목" / "### Q-16
 
 def load_category(cat: str):
     """카테고리 문서 전체, {섹션 번호: 제목}, [해석] 표시가 있는 섹션 번호 집합."""
-    files = sorted((ROOT / "data" / "policy" / cat).glob("*.md"))
+    return load_docs(sorted((ROOT / "data" / "policy" / cat).glob("*.md")))
+
+
+def load_docs(files: list[Path], images: dict | None = None):
+    """요약 문서 파일들 → (문서 전체, {섹션 번호: 제목}, [해석] 섹션 번호 집합). 본문 이미지는 images(기본 IMAGES)에 모은다."""
+    images = IMAGES if images is None else images
     docs, titles, interp = [], {}, set()
     for f in files:
         text = f.read_text(encoding="utf-8")
@@ -129,17 +134,19 @@ def load_category(cat: str):
                 interp.add(sec_id)
             imgs = [{"alt": a, "url": u} for a, u in re.findall(IMAGE_RE, body, flags=re.M)]
             if imgs:
-                IMAGES[sec_id] = imgs
+                images[sec_id] = imgs
     return "\n\n".join(docs), titles, interp
 
 
-def build_system(cat: str, policy: str) -> str:
+def build_system(cat: str, policy: str, cats: dict | None = None) -> str:
+    """cats: 카테고리 목록 (기본 CATEGORIES). 초안 실험은 여기에 임시 카테고리를 더해 넘긴다."""
+    cats = cats or CATEGORIES
     if cat == ALL:
         c = {"label": "전체 카테고리", "scope": "모든 카테고리 문서를 함께 보고 다시 찾기",
-             "rules": "\n".join(v["rules"] for v in CATEGORIES.values())}
+             "rules": "\n".join(v["rules"] for v in cats.values())}
     else:
-        c = CATEGORIES[cat]
-    cat_list = "\n".join(f'   - {k}: {v["label"]} — 다루는 주제: {v["topics"]}' for k, v in CATEGORIES.items())
+        c = cats[cat]
+    cat_list = "\n".join(f'   - {k}: {v["label"]} — 다루는 주제: {v["topics"]}' for k, v in cats.items())
     return f"""너는 모바일 게임 '피크민 블룸'의 고객센터 상담원을 돕는 답변 초안 작성기다.
 상담원이 고른 카테고리는 '{c["label"]}'({c["scope"]})이다.
 아래 <policy>만 근거로 답변 초안을 쓴다. 상담원이 검토 후 발송한다.
@@ -198,11 +205,11 @@ def build_system(cat: str, policy: str) -> str:
 </policy>"""
 
 
-def build_schema(section_ids: list[str]) -> dict:
+def build_schema(section_ids: list[str], cats: dict | None = None) -> dict:
     return {
         "type": "object",
         "properties": {
-            "suggested_category": {"type": "string", "enum": [*CATEGORIES, "none"]},
+            "suggested_category": {"type": "string", "enum": [*(cats or CATEGORIES), "none"]},
             "found_in_policy": {"type": "boolean",
                                 "description": "<policy> 안에서 문의에 답할 근거를 찾았으면 true"},
             "draft": {"type": "string", "description": "고객에게 보낼 답변 초안"},
@@ -407,6 +414,31 @@ def draft_answer(category: str, question: str, history: list[tuple[str, str]],
     if result["repeated"]:
         result["draft"] = result["draft"].rstrip() + "\n\n" + REPEAT_NOTE
     return result
+
+
+# ---------- 초안 검토 (관리자 화면 '초안 검토' 탭, app/experiments.py) ----------
+EXPERIMENT = "experiment"  # 실험용 임시 카테고리 id (CATEGORIES에는 넣지 않는다)
+
+
+def experiment_context(doc_dir: Path, label: str) -> dict:
+    """아직 카테고리가 아닌 요약 초안 폴더를 임시 카테고리로 삼아 답변용 컨텍스트를 만든다.
+    주제 목록은 초안의 섹션 제목으로 대신한다. 서비스 카테고리(LOADED)·IMAGES는 건드리지 않는다."""
+    policy, titles, interp = load_docs(sorted(doc_dir.glob("*.md")), images={})
+    cats = {**CATEGORIES, EXPERIMENT: {"label": label, "scope": label, "topics": ", ".join(titles.values()), "rules": ""}}
+    return {"system": build_system(EXPERIMENT, policy, cats), "titles": titles, "interp": interp,
+            "schema": build_schema(sorted(titles), cats)}
+
+
+def experiment_answer(ctx: dict, question: str, model: str | None = None) -> dict:
+    """실험용 답변: 초안 세트만 근거로 1차 호출 한 번 (전체 문서로 다시 찾기·다른 카테고리 안내는 하지 않는다)."""
+    model = model or MODEL
+    if not model:
+        raise DraftError(".env에 OPENAI_MODEL을 설정하세요.")
+    result, usage = _call(ctx, [{"role": "user", "content": f"<today>{today_kst()}</today>\n<inquiry>\n{question}\n</inquiry>"}], model)
+    return {"draft": paragraphize(result["draft"]), "status": result["status"], "reasons": result["reasons"],
+            "suggested_category": result.get("suggested_category"), "found_in_policy": result.get("found_in_policy"),
+            "sources": [{"id": c, "title": ctx["titles"].get(c, "")} for c in result.get("citations", [])],
+            "usage": {"input": usage.prompt_tokens, "output": usage.completion_tokens}, "model": model}
 
 
 REPEAT_RATIO = 0.65  # 이전 답변과 이 이상 비슷하면 '반복'으로 본다
