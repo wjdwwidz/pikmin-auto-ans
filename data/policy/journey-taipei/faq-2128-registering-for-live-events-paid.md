@@ -1,5 +1,5 @@
 ---
-category: TBD
+category: journey-taipei
 page: 라이브 이벤트 등록 방법(유료)
 url: https://scopelyexplore.helpshift.com/hc/ko/11-pikmin-bloom/faq/2128-registering-for-live-events-paid/
 checked: 2026-12-10

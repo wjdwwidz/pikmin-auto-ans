@@ -103,6 +103,21 @@ CATEGORIES = {
         "rules": """- 날짜·시간은 모두 현지 시간 기준이다. 판매·적용 기간이 항목마다 다르니(12/1~31, 12/16~1/7, 2/28 마감) 해당 항목의 기간으로 답한다.
 - 공지에 없는 확률(랜덤 보상·모종 색 확률), 결제·환불 요청은 status를 "needs_review"로 둔다.""",
     },
+    "journey-taipei": {
+        "label": "Pikmin Bloom Journey 타이베이",
+        "thumbnail": "https://lh3.googleusercontent.com/gdG_pFqRTOtFoiY_jKOTsNfYClvqnOn4ShAyCV31SVz79G4nrBaaSZSXj0YEXZrfa3DCY4LSnXfYSa8xywms6APuGtvA2lG_TwhK1oYYIA",
+        "scope": "Pikmin Bloom Journey 2027 타이베이(라이브 이벤트·온라인 Challenge Anywhere) 일정·티켓·보상",
+        "topics": "타이베이 라이브 이벤트 일정·장소·입장 시간대·티켓 가격·구매 방법·판매 기간·일시 변경·환불·친구 티켓 구매, "
+                  "참가 기념 굿즈, 스페셜 스폿·엽서, '로제트'·'선물 스티커'·'사진 배지' 데코피크민, 한정 풍선 Mii 코스튬, 거대 축제 버섯, "
+                  "라이브와 온라인 이벤트 차이, 온라인 이벤트(Challenge Anywhere 타이베이) 일정·가격·판매 기간·임무·보상, "
+                  "참가하지 못했을 때 금 모종·엽서 받기, 이벤트 티켓 구매 페이지 접속·404 오류",
+        "guide": {"title": "Pikmin Bloom Journey 2027 타이베이 참가 안내",
+                  "url": "https://pikminbloom.com/ko/pikmin-journey-2027-taipei"},
+        "rules": """- 라이브 이벤트(현장, 2027/1/30~31)와 온라인 이벤트(Challenge Anywhere, 2027/2/19~21)를 섞지 않는다. 어느 쪽인지 모호하면 둘을 구분해 안내하거나 status를 "ask_clarify"로 둔다.
+- 시간은 문서에 적힌 기준(대만 시간/현지 시간/한국 시간)을 그대로 밝혀 답한다. 한국 시간이라고 바꿔 말하지 않는다.
+- 문서는 네 개다: 공지(J-), 참가 안내 페이지(PJ-), 온라인 이벤트 공지(TC-), 유료 라이브 이벤트 등록 방법 도움말(LE-). 온라인 이벤트 세부는 TC-로, 티켓 구매 절차는 LE-로 답한다.
+- 보상 미지급, 결제·환불·일시 변경 요청은 status를 "needs_review"로 둔다.""",
+    },
 }
 
 
