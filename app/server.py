@@ -73,8 +73,11 @@ def config():
 
 @app.get("/api/categories")
 def categories():
-    return [{"id": k, "label": v["label"], "scope": v["scope"],
-             "thumbnail": v.get("thumbnail")} for k, v in llm.CATEGORIES.items()]
+    """모든 카테고리를 최신순으로. listed가 true인 것(최근 MAX_LISTED개)만 챗봇 첫 화면에서 고를 수 있다.
+    목록에서 빠진 카테고리도 돌려주는 이유: 이전 대화·관리자 화면에서 이름을 표시해야 한다."""
+    return [{"id": k, "label": llm.CATEGORIES[k]["label"], "scope": llm.CATEGORIES[k]["scope"],
+             "thumbnail": llm.CATEGORIES[k].get("thumbnail"), "listed": k in llm.LISTED}
+            for k in llm.CATEGORY_ORDER]
 
 
 # ---------- 고객 API ----------
@@ -87,7 +90,8 @@ class NewInquiry(BaseModel):
 
 @app.post("/api/inquiries")
 def create_inquiry(body: NewInquiry, bg: BackgroundTasks):
-    if body.category not in llm.LOADED:
+    # 첫 화면 목록(llm.LISTED)에서 빠진 카테고리도 받는다: 목록이 바뀌기 전에 그 카테고리로 대화하던 고객이 있을 수 있다
+    if body.category not in llm.CATEGORIES:
         raise HTTPException(400, "카테고리를 선택하세요.")
     inquiry_id = db.create(body.session_id, body.category, body.question.strip())
     bg.add_task(run_draft, inquiry_id)

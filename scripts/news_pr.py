@@ -254,7 +254,7 @@ def pr_body(slug: str, title: str, doc: Path | None, target: str,
     else:
         todo = ["카테고리 정하기: 기존 카테고리에 넣을지, 새 카테고리를 만들지",
                 f"`{target}`를 `data/policy/<카테고리>/`로 옮기고 머리말 `category` 채우기",
-                "새 카테고리면 `app/llm.py` `CATEGORIES`에 label·scope·topics·guide·rules·thumbnail 추가",
+                "새 카테고리면 `app/llm.py` `CATEGORIES`에 added·label·scope·topics·guide·rules·thumbnail 추가",
                 "`data/sources.json`에 섹션별 원문 링크 추가",
                 "챗봇에 안 넣을 공지면 이 PR을 닫기"]
         if related:

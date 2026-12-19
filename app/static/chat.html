@@ -96,7 +96,7 @@ function noticeText(id) {
 // 카테고리 버튼이 들어 있는 말풍선 (k: 애니메이션용 말풍선 키)
 const picker = (text, k) => `
     <div class="msg bot" data-k="${k}">${esc(text)}
-<div class="cats" style="margin-top:8px">${cats.map(c =>
+<div class="cats" style="margin-top:8px">${cats.filter(c => c.listed).map(c =>
       `<button class="cat ${c.id === category ? "on" : ""}" data-id="${c.id}">${esc(c.label)}</button>`).join("")}</div></div>`;
 
 function render() {
