@@ -90,7 +90,7 @@
   <div class="tabs">
     <button class="sec on" data-tab="inq">문의 검토</button>
     <button class="sec" data-tab="eval">평가 결과</button>
-    <button class="sec" data-tab="exp">초안 검토</button>
+    <button class="sec" data-tab="exp" id="tabbtn-exp" hidden>초안 검토</button>
   </div>
   <section id="tab-inq">
   <h1>문의 검토</h1>
@@ -683,7 +683,9 @@ function renderDetail() {
 
 (async () => {
   for (const c of await (await fetch("/api/categories")).json()) cats[c.id] = c.label;
-  const mode = (await (await fetch("/api/config")).json()).answer_mode;
+  const cfg = await (await fetch("/api/config")).json();
+  const mode = cfg.answer_mode;
+  $("#tabbtn-exp").hidden = !cfg.draft_review;  // 초안 검토 탭은 켜 둔 서버(.env의 DRAFT_REVIEW=1)에서만 보인다
   if (mode === "auto") {
     $("#modeinfo").innerHTML = "<b>자동 응답 모드(auto)</b>: AI 답변이 바로 고객에게 전송됩니다. 이 화면은 기록 조회용입니다. AI 초안 생성이 실패하면 안내 문구가 자동 전송되고 사유가 기록에 남습니다.";
     filter = "all";
