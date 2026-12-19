@@ -33,7 +33,6 @@ checked: 2026-12-10
 - **구매처:** Pikmin Bloom 앱 내 도전 목록 > 지역 이벤트, 공식 숍
 - **결제:** 신용카드, Apple Pay(iOS), Google Pay(Android)
 - **어린이 계정 구매 불가** / 구매 후 일시 변경 및 환불 불가(예외 사항 제외)
-- **구매 관련 자세한 절차**: 해당 지원(https://scopelyexplore.helpshift.com/hc/ko/11-pikmin-bloom/faq/2128-registering-for-live-events-paid/)
 - [연결] 앱 내에서 라이브 이벤트 티켓을 구매하거나 등록하는 방법 관련 자세한 안내 (LE-03)
 - 친구 5명까지 동일 일정 동시 구매 가능. 구매 후 일시 변경 불가.
 
@@ -83,7 +82,7 @@ checked: 2026-12-10
   - 엽서 외의 아이템(금 모종, 정수)은 받을 수 없음
 
 ## PJ-07 지도·정보 공개 및 기타 문의
-- **이벤트 지도:** 별도 링크로 제공(https://pikminbloom.axiom-dev.eng.nianticlabs.com/pikminbloom/uploads/33d8aa921c14d637c252049593bf398aa5f39825.png), 지도의 세부 사항은 추후 공지될 수 있음
+- **이벤트 지도:** 추후 공개될 예정
 - [연결] 라이브 티켓 구매·변경 등 주의 사항 상세(LE-04)
 - **문의:** 이벤트 중 인포메이션 센터(문화광장/9:00~18:00) 및 앱 내 문의 이용
 
@@ -95,14 +94,3 @@ checked: 2026-12-10
 - 주차장은 별도 제공되지 않으니 대중교통 이용, 공중화장실 사용
 - 혼잡 시 장소 이동·대기 권고, 쓰레기는 직접 수거 필요
 - 보조 배터리 등 개인 준비물 권장, 분실·유실물은 인포메이션 센터 및 경찰서 인계
-
-## PJ-09 추가 참고 링크
-- **온라인 이벤트 상세:** https://pikminbloom.com/news/feb27-challengeanywhere
-- **티켓 구매 지원 FAQ:** https://scopelyexplore.helpshift.com/hc/ko/11-pikmin-bloom/faq/2128-registering-for-live-events-paid/
-- **라이브 FAQ:** https://scopelyexplore.helpshift.com/hc/ko/11-pikmin-bloom/faq/2654-pikmin-bloom-journey-2027-in-taipei-frequently-asked-questions/
-- **앱 FAQ:** https://scopelyexplore.helpshift.com/hc/app/11-pikmin-bloom/
-
----
-
-- [연결] 앱 내 지역 이벤트 등록·티켓 구매 방법 안내 (LE-03)
-- [연결] 티켓 구매 후 일시 변경·환불 불가, 구매 제한 등 상세 규정 (LE-04)
