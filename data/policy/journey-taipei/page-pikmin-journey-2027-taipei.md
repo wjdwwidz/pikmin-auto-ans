@@ -1,5 +1,5 @@
 ---
-category: TBD
+category: journey-taipei
 page: Pikmin Bloom Journey 2027 in 타이베이 및 Challenge Anywhere 안내
 url: https://pikminbloom.com/ko/pikmin-journey-2027-taipei
 checked: 2026-12-10
