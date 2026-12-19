@@ -4,17 +4,26 @@
 - 바뀐 공지: 그 공지를 요약한 기존 문서(data/policy/<카테고리>/news-<이름>.md)를 고친 초안.
 - 새 공지: data/policy/_drafts/news-<이름>.md 초안. _drafts는 카테고리가 아니라 챗봇이 읽지 않는다.
   카테고리 지정·app/llm.py 설정·sources.json은 사람이 PR에서 마무리한다.
+- 새 공지는 본문의 링크(<a href>)를 최대 2단계까지 따라가 관련 문서 초안을 같은 PR에 세트로 넣는다.
+  예: '자세한 내용은 여기에서 확인하세요'의 '여기'.
+  · 1단계(공지의 링크): pikminbloom.com 상세 페이지 → _drafts/page-<이름>.md, 도움말 개별 FAQ 글 → _drafts/faq-<번호-이름>.md
+  · 2단계(1단계 상세 페이지의 링크): 도움말 개별 FAQ 글만. FAQ 글 안의 링크는 더 따라가지 않는다.
+  · 다른 공지(/news/)는 그 공지의 PR이 따로 만들고, 그 밖의 사이트(스토어·SNS·지도·약관)는 따라가지 않는다.
+  · 원문은 data/raw/<page|faq>-<이름>_<날짜>.html로 저장. 본문이 거의 없는 페이지('곧 업데이트 예정')는 초안을 만들지 않는다.
+  링크한 쪽 초안은 '여기' 대신 관련 문서의 섹션 번호를 [연결]로 가리킨다.
 - 작업 폴더를 건드리지 않도록 임시 git worktree(origin/dev 기준)에서 커밋·푸시한다.
 
 fetch_news.py --pr 에서 불린다. 직접 쓰기: python scripts/news_pr.py <data/raw의 html 파일>... [--dry-run]
 """
 import argparse
+import html
 import os
 import re
 import shutil
 import subprocess
 import sys
 import tempfile
+import urllib.parse
 from pathlib import Path
 
 import openai
@@ -22,7 +31,7 @@ from dotenv import load_dotenv
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from fetch_news import body_text  # noqa: E402
+from fetch_news import body_text, get  # noqa: E402
 
 load_dotenv(ROOT / ".env")
 POLICY = ROOT / "data" / "policy"
@@ -30,6 +39,11 @@ RULES = ROOT / "notes" / "policy-summary-rules.md"
 BASE = "https://pikminbloom.com/ko/news/"
 # launchd는 PATH가 짧아서 gh를 못 찾을 수 있다
 GH = shutil.which("gh") or next((p for p in ("/opt/homebrew/bin/gh", "/usr/local/bin/gh") if Path(p).exists()), "gh")
+SITE = "https://pikminbloom.com"
+HELP = "https://scopelyexplore.helpshift.com"
+HELP_FAQ = HELP + "/hc/ko/11-pikmin-bloom/faq/"
+MAX_RELATED = 5  # 공지 하나에 붙일 관련 문서 수 상한 (1·2단계 합쳐서)
+MIN_RELATED_CHARS = 500  # 본문이 이보다 짧은 관련 페이지는 초안을 만들지 않는다 (준비 중 페이지)
 RAW_NAME = re.compile(r"news-(?P<slug>.+)_(?P<date>\d{4}-\d{2}-\d{2})\.html$")
 
 PROMPT = """너는 피크민 블룸 고객 문의 챗봇의 근거 문서(요약 문서)를 쓰는 편집자다.
@@ -55,24 +69,140 @@ def run(*cmd, cwd=None, check=True):
     return r
 
 
+def main_part(page: str) -> str:
+    m = re.search(r"<main\b.*?</main>", page, re.S)
+    return m.group(0) if m else page
+
+
+def classify(href: str) -> tuple[str, str, str] | None:
+    """따라갈 링크면 (종류, 이름, 받을 주소). 주소는 한국어 페이지로 맞추고 앵커(#...)는 뗀다.
+    page: pikminbloom.com의 공지(/news/)가 아닌 페이지. faq: 도움말의 개별 FAQ 글(/faq/<번호>-<이름>).
+    그 밖(다른 공지, 도움말 첫 화면, 스토어·SNS·지도·약관)은 None."""
+    u = urllib.parse.urlparse(urllib.parse.urljoin(SITE, html.unescape(href)))
+    parts = [x for x in u.path.split("/") if x]
+    if u.netloc == "pikminbloom.com":
+        parts = [x for x in parts if x != "ko"]
+        if len(parts) == 1 and parts[0] != "news":
+            return "page", parts[0], f"{SITE}/ko/{parts[0]}"
+    elif u.netloc == "scopelyexplore.helpshift.com" and "faq" in parts[:-1]:
+        name = parts[parts.index("faq") + 1]
+        if re.match(r"\d+-", name):
+            return "faq", name, HELP_FAQ + name + "/"
+    return None
+
+
+def text_with_links(page: str) -> str:
+    """AI에게 줄 본문. body_text와 같되 <a href="주소">글자</a>를 '글자(주소)'로 남긴다 ('여기' 같은 링크 글자가 뜻을 잃지 않게).
+    따라가는 링크는 관련 문서의 주소(classify)와 같게 적어 AI가 짝을 찾을 수 있게 한다.
+    body_text는 공지 변경 비교에 쓰이므로 건드리지 않는다."""
+    def repl(m):
+        href = html.unescape(m[1])
+        if href.startswith("#"):  # 같은 페이지 안의 목차 링크는 글자만 남긴다
+            return f" {m[2]} "
+        c = classify(href)
+        return f" {m[2]}({c[2] if c else urllib.parse.urljoin(SITE, href)}) "
+    part = re.sub(r"<(script|style)\b.*?</\1>", " ", main_part(page), flags=re.S)
+    part = re.sub(r"<a\b[^>]*?href=\"([^\"]+)\"[^>]*>(.*?)</a>", repl, part, flags=re.S)
+    return body_text(f"<main>{part}</main>")
+
+
+def related_links(page: str, kinds=("page", "faq")) -> list[tuple[str, str, str]]:
+    """본문에서 따라갈 링크 [(종류, 이름, 받을 주소)]. 같은 페이지는 한 번만."""
+    found = []
+    for href in re.findall(r"<a\b[^>]*?href=\"([^\"]+)\"", main_part(page)):
+        item = classify(href)
+        if item and item[0] in kinds and item not in found:
+            found.append(item)
+    return found
+
+
+def fetch_related(kind: str, name: str, url: str, date: str, raw_dir: Path) -> Path:
+    """관련 페이지 원문을 data/raw/<종류>-<이름>_<날짜>.html로 저장 (같은 날 받은 게 있으면 그대로 씀)."""
+    out = raw_dir / f"{kind}-{name}_{date}.html"
+    if not out.exists():
+        out.write_bytes(get(url))
+    return out
+
+
+def collect_related(raw: Path, date: str) -> tuple[list[dict], list[str]]:
+    """공지에서 2단계까지 따라가 받은 관련 페이지 목록과, 건너뛴 이유 목록.
+    항목: {kind, name, url, raw, target, children(이 페이지가 링크한 FAQ의 url)}. 초안을 쓸 순서(FAQ 먼저)로 돌려준다."""
+    items, skipped = {}, []
+
+    def add(kind, name, url) -> bool:
+        if url in items:
+            return True
+        if list(POLICY.glob(f"*/{kind}-{name}.md")):
+            skipped.append(f"{url} — 이미 요약 문서가 있음")
+            return False
+        if len(items) >= MAX_RELATED:
+            skipped.append(f"{url} — 관련 문서 상한({MAX_RELATED}개) 초과")
+            return False
+        try:
+            path = fetch_related(kind, name, url, date, raw.parent)
+        except Exception as e:  # 관련 페이지 하나가 실패해도 공지 초안은 만든다
+            skipped.append(f"{url} — 받기 실패 ({e})")
+            return False
+        if len(body_text(path.read_text(encoding="utf-8", errors="replace"))) < MIN_RELATED_CHARS:
+            skipped.append(f"{url} — 본문이 거의 없음 (준비 중일 수 있음)")
+            return False
+        items[url] = {"kind": kind, "name": name, "url": url, "raw": path,
+                      "target": f"data/policy/_drafts/{kind}-{name}.md", "children": []}
+        return True
+
+    first = related_links(raw.read_text(encoding="utf-8", errors="replace"))
+    for kind, name, url in first:  # 1단계
+        add(kind, name, url)
+    for kind, name, url in first:  # 2단계: 상세 페이지 안의 FAQ 글만
+        if kind == "page" and url in items:
+            for k2, n2, u2 in related_links(items[url]["raw"].read_text(encoding="utf-8", errors="replace"), kinds=("faq",)):
+                if add(k2, n2, u2):
+                    items[url]["children"].append(u2)
+    order = sorted(items.values(), key=lambda x: x["kind"] != "faq")  # FAQ(잎) 먼저, 상세 페이지 나중
+    return order, list(dict.fromkeys(skipped))
+
+
+def used_prefixes() -> set[str]:
+    ids = set()
+    for f in POLICY.glob("*/*.md"):
+        ids.update(re.findall(r"^#{1,3} ([A-Z]{1,2})-\d{2}", f.read_text(encoding="utf-8"), flags=re.M))
+    return ids
+
+
 def existing_doc(slug: str) -> Path | None:
     hits = [p for p in POLICY.glob(f"*/news-{slug}.md") if p.parent.name != "_drafts"]
     return hits[0] if hits else None
 
 
-def draft(slug: str, date: str, raw: Path, prev: Path | None, doc: Path | None) -> str:
+def draft(slug: str, date: str, raw: Path, prev: Path | None, doc: Path | None,
+          url: str = "", related: list[tuple[str, str]] = (), parent: tuple[str, str] | None = None,
+          used: set[str] = frozenset()) -> str:
+    """related: 본 공지와 세트로 만든 관련 문서 [(원문 주소, 초안)]. parent: 관련 페이지 초안일 때 링크를 건 공지 (제목, 주소)."""
     rules = RULES.read_text(encoding="utf-8") if RULES.exists() else ""
     example = (doc or POLICY / "community-day" / "news-dec26-communityday.md").read_text(encoding="utf-8")
-    new_text = body_text(raw.read_text(encoding="utf-8", errors="replace"))
+    url = url or BASE + slug
+    new_text = text_with_links(raw.read_text(encoding="utf-8", errors="replace"))
+    taken = ", ".join(sorted(used)) or "없음"
     if doc:
-        old_text = body_text(prev.read_text(encoding="utf-8", errors="replace")) if prev else ""
+        old_text = text_with_links(prev.read_text(encoding="utf-8", errors="replace")) if prev else ""
         user = (f"이 공지 본문이 바뀌었다. <current>의 기존 요약 문서를 새 원문에 맞게 고쳐라. "
                 f"바뀐 사실만 고치고 섹션 번호·구조·[연결]·[절차] 표시는 유지한다. checked는 {date}로.\n\n"
                 f"<current>\n{doc.read_text(encoding='utf-8')}\n</current>\n\n"
-                f"<old_source>\n{old_text}\n</old_source>\n\n<new_source url=\"{BASE}{slug}\">\n{new_text}\n</new_source>")
+                f"<old_source>\n{old_text}\n</old_source>\n\n<new_source url=\"{url}\">\n{new_text}\n</new_source>")
     else:
-        user = (f"새 공지다. 요약 문서를 새로 써라. category는 아직 정하지 않았으니 TBD로 둔다. "
-                f"섹션 접두어는 공지 내용에 맞는 영문 대문자 하나로 정한다.\n\n<source url=\"{BASE}{slug}\">\n{new_text}\n</source>")
+        rel = "".join(f"<related url=\"{u}\">\n{t}\n</related>\n" for u, t in related)
+        if parent:
+            head = (f"공지 '{parent[0]}'({parent[1]})에서 링크를 따라가 받은 관련 페이지다. 공지와 세트로 쓰일 요약 문서를 새로 써라. "
+                    f"category는 TBD. 섹션 접두어는 영문 대문자 두 자로 정하고, 이미 쓰는 접두어({taken})와 겹치지 않게 한다.\n")
+        else:
+            head = (f"새 공지다. 요약 문서를 새로 써라. category는 아직 정하지 않았으니 TBD로 둔다. "
+                    f"섹션 접두어는 공지 내용에 맞는 영문 대문자 하나로 정하고, 이미 쓰는 접두어({taken})와 겹치지 않게 한다.\n")
+        user = (head
+                + "원문에서 링크는 '글자(주소)'로 표시되어 있다. '여기에서 확인하세요'처럼 링크 글자만으로는 뜻이 없는 문장을 그대로 옮기지 않는다.\n"
+                + ("- 링크 주소가 아래 <related> 문서의 원문이면, 그 내용을 이 문서에 옮겨 쓰지 말고 "
+                   "'- [연결] <그 섹션의 원문 사실 한 줄> (<related 문서의 섹션 번호>)' 줄로 가리킨다 (작성 규칙의 [연결]).\n" if related else "")
+                + "- 그 밖의 링크(다른 공지 등)는 무엇에 대한 링크인지와 주소를 함께 적는다.\n\n"
+                f"<source url=\"{url}\">\n{new_text}\n</source>\n\n{rel}")
     model = os.environ.get("NEWS_PR_MODEL") or os.environ.get("OPENAI_MODEL")
     resp = openai.OpenAI().chat.completions.create(
         model=model,
@@ -83,7 +213,12 @@ def draft(slug: str, date: str, raw: Path, prev: Path | None, doc: Path | None) 
     return text + "\n"
 
 
-def pr_body(slug: str, title: str, doc: Path | None, target: str) -> str:
+def new_prefixes(text: str) -> set[str]:
+    return set(re.findall(r"^#{1,3} ([A-Z]{1,2})-\d{2}", text, flags=re.M))
+
+
+def pr_body(slug: str, title: str, doc: Path | None, target: str,
+            related: list[tuple[str, str]] = (), skipped: list[str] = ()) -> str:
     url = BASE + slug
     if doc:
         todo = ["원문과 대조해 바뀐 사실(날짜·숫자·조건)이 맞는지",
@@ -95,9 +230,13 @@ def pr_body(slug: str, title: str, doc: Path | None, target: str) -> str:
                 "새 카테고리면 `app/llm.py` `CATEGORIES`에 label·scope·topics·guide·rules·thumbnail 추가",
                 "`data/sources.json`에 섹션별 원문 링크 추가",
                 "챗봇에 안 넣을 공지면 이 PR을 닫기"]
+        if related:
+            todo.insert(2, "관련 문서 초안도 같은 카테고리로 옮기고, `[연결]`이 가리키는 섹션 번호가 맞는지")
     return "\n".join([
         "## 변경 사항",
         f"- 공지 [{title}]({url}) {'내용 변경 반영' if doc else '새 요약 문서 초안'}: `{target}`",
+        *[f"- 관련 문서 초안 (공지에서 링크를 따라감): `{t}` ← {u}" for u, t in related],
+        *[f"- 따라가지 않은 링크: {x}" for x in skipped],
         "- 공지 자동 확인(`fetch_news.py --pr`)이 AI로 만든 초안. 사실 확인 전에는 병합하지 않는다.",
         "",
         "## 확인 (병합 전 사람이 할 것)",
@@ -120,24 +259,39 @@ def open_pr(raw: Path, title: str = "", dry_run: bool = False) -> str:
     prev = older[-1] if older else None
     doc = existing_doc(slug)
     target = str((doc or POLICY / "_drafts" / f"news-{slug}.md").relative_to(ROOT))
-    text = draft(slug, date, raw, prev, doc)
+    used = used_prefixes()
+    files = []  # [(저장소 경로, 초안)] — FAQ, 상세 페이지, 본 공지 순
+    related, skipped = [], []  # related: [(원문 주소, 저장소 경로)]
+    drafts = {}  # 원문 주소 → 초안 (링크한 쪽 초안에 보여 줘 [연결]로 가리키게 한다)
+    if not doc:  # 새 공지만 링크를 따라간다
+        items, skipped = collect_related(raw, date)
+        for it in items:
+            rtext = draft(it["name"], date, it["raw"], None, None, url=it["url"], parent=(title or slug, BASE + slug),
+                          related=[(u, drafts[u]) for u in it["children"]], used=used)
+            used |= new_prefixes(rtext)
+            drafts[it["url"]] = rtext
+            files.append((it["target"], rtext))
+            related.append((it["url"], it["target"]))
+    text = draft(slug, date, raw, prev, doc, related=list(drafts.items()), used=used)
+    files.append((target, text))
     title = title or slug
-    pr_title = f"feat: 공지 '{title}' {'변경 반영' if doc else '요약 초안'}"
+    pr_title = f"feat: 공지 '{title}' {'변경 반영' if doc else '요약 초안'}" + (f" (+ 관련 문서 {len(related)}개)" if related else "")
     if dry_run:
-        return f"[dry-run] {branch} → {target}\n{pr_title}\n\n{text}"
+        return f"[dry-run] {branch}\n{pr_title}\n" + "".join(f"건너뜀: {x}\n" for x in skipped) + "".join(f"\n===== {t}\n{x}" for t, x in files)
 
     run("git", "fetch", "-q", "origin", "dev", cwd=ROOT)
     wt = Path(tempfile.mkdtemp(prefix="news-pr-"))
     try:
         run("git", "worktree", "add", "-q", "-b", branch, str(wt), "origin/dev", cwd=ROOT)
-        out = wt / target
-        out.parent.mkdir(parents=True, exist_ok=True)
-        out.write_text(text, encoding="utf-8")
-        run("git", "add", target, cwd=wt)
+        for t, x in files:
+            out = wt / t
+            out.parent.mkdir(parents=True, exist_ok=True)
+            out.write_text(x, encoding="utf-8")
+            run("git", "add", t, cwd=wt)
         run("git", "commit", "-q", "-m", f"{pr_title}\n\n공지 자동 확인이 만든 AI 초안. 사람이 확인 후 병합.", cwd=wt)
         run("git", "push", "-q", "-u", "origin", branch, cwd=wt)
         url = run(GH, "pr", "create", "--base", "dev", "--head", branch, "--title", pr_title,
-                  "--body", pr_body(slug, title, doc, target), cwd=wt).stdout.strip()
+                  "--body", pr_body(slug, title, doc, target, related, skipped), cwd=wt).stdout.strip()
         return f"PR: {url}"
     finally:
         run("git", "worktree", "remove", "--force", str(wt), cwd=ROOT, check=False)
