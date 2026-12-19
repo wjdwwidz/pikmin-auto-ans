@@ -25,6 +25,8 @@ ADMIN_PASSWORD = os.environ.get("ADMIN_PASSWORD", "")
 ANSWER_MODE = os.environ.get("ANSWER_MODE", "review").strip().lower()
 if ANSWER_MODE not in ("auto", "review"):
     raise RuntimeError("ANSWER_MODE는 auto 또는 review 여야 합니다.")
+# 관리자 화면의 '초안 검토' 탭 (로컬 전용 기능: 공지 원문 data/raw와 gh가 필요하다). 켜 둔 곳에서만 탭과 API를 연다.
+DRAFT_REVIEW = os.environ.get("DRAFT_REVIEW", "").strip().lower() in ("1", "true", "on", "yes")
 AUTO_FALLBACK = "지금은 답변을 준비하지 못했어요. 잠시 후 다시 문의해 주세요."
 ADMIN_TOKENS: set[str] = set()  # 로그인한 관리자 세션 (서버 재시작 시 초기화)
 
@@ -66,7 +68,7 @@ def admin_page():
 
 @app.get("/api/config")
 def config():
-    return {"answer_mode": ANSWER_MODE}
+    return {"answer_mode": ANSWER_MODE, "draft_review": DRAFT_REVIEW}
 
 
 @app.get("/api/categories")
@@ -251,7 +253,14 @@ def admin_eval_batch_note(batch_id: int, body: ChangeNote, admin: str | None = C
 # ---------- 초안 검토 (로컬 전용, data/experiments/) ----------
 # 공지 자동 확인이 올린 초안 PR을 병합 전에 읽어 본다: 초안 내용 + 초안을 쓴 모델. 고른 초안으로 답변도 만들어 볼 수 있다.
 # 초안 세트는 열린 초안 PR, 작업 폴더의 초안, 떠 둔 세트 중에서 고른다.
-# 초안을 새로 쓰는 일은 화면에서 하지 않는다 (make draft-set).
+
+
+def require_draft_review(token: str | None):
+    """관리자 로그인 + 초안 검토 기능이 켜져 있어야 한다 (.env의 DRAFT_REVIEW=1). 꺼진 곳에서는 없는 주소처럼 답한다."""
+    require_admin(token)
+    if not DRAFT_REVIEW:
+        raise HTTPException(404, "이 서버에서는 초안 검토를 쓰지 않습니다 (DRAFT_REVIEW).")
+
 
 class ExpQuestions(BaseModel):
     questions: list[str] = Field(max_length=experiments.MAX_QUESTIONS)
@@ -259,7 +268,7 @@ class ExpQuestions(BaseModel):
 
 @app.get("/api/admin/exp")
 def admin_exp(admin: str | None = Cookie(None)):
-    require_admin(admin)
+    require_draft_review(admin)
     prs, pr_error = experiments.draft_prs()
     return {"notices": experiments.notices(prs), "answer_model": llm.MODEL, "runs": experiments.runs(),
             "prs": prs, "pr_error": pr_error, "models": experiments.MODELS}
@@ -267,7 +276,7 @@ def admin_exp(admin: str | None = Cookie(None)):
 
 @app.put("/api/admin/exp/questions/{slug}")
 def admin_exp_questions(slug: str, body: ExpQuestions, admin: str | None = Cookie(None)):
-    require_admin(admin)
+    require_draft_review(admin)
     if not experiments.SLUG.match(slug):
         raise HTTPException(404, "공지를 찾을 수 없습니다.")
     return {"questions": experiments.save_questions(slug, body.questions)}
@@ -281,7 +290,7 @@ class ExpDraft(BaseModel):
 @app.post("/api/admin/exp/drafts")
 def admin_exp_draft(body: ExpDraft, bg: BackgroundTasks, admin: str | None = Cookie(None)):
     """다른 모델로 초안 세트를 하나 더 만든다 (답변은 만들지 않는다. PR·저장소는 건드리지 않는다)."""
-    require_admin(admin)
+    require_draft_review(admin)
     if not experiments.SLUG.match(body.slug) or body.model not in experiments.MODELS:
         raise HTTPException(400, "공지와 모델을 선택하세요.")
     try:
@@ -294,7 +303,7 @@ def admin_exp_draft(body: ExpDraft, bg: BackgroundTasks, admin: str | None = Coo
 
 @app.get("/api/admin/exp/runs/{run_id}")
 def admin_exp_detail(run_id: str, admin: str | None = Cookie(None)):
-    require_admin(admin)
+    require_draft_review(admin)
     detail = experiments.detail(run_id)
     if not detail:
         raise HTTPException(404, "초안 세트를 찾을 수 없습니다.")
@@ -304,7 +313,7 @@ def admin_exp_detail(run_id: str, admin: str | None = Cookie(None)):
 @app.post("/api/admin/exp/runs/{run_id}/answers")
 def admin_exp_answers(run_id: str, bg: BackgroundTasks, admin: str | None = Cookie(None)):
     """고른 초안으로 답변 생성. PR(pr:<번호>)·작업 폴더 초안(repo:<이름>)이면 지금 내용을 새 세트로 떠 두고 그 세트를 돌려준다."""
-    require_admin(admin)
+    require_draft_review(admin)
     try:
         meta = experiments.start_answers(run_id)
     except ValueError as e:
