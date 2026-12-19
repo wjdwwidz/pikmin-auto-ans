@@ -1,5 +1,5 @@
 ---
-category: TBD
+category: journey-taipei
 page: Pikmin Bloom Journey 2027 유료 이벤트를 소개합니다
 url: https://pikminbloom.com/ko/news/jan27-pikminbloomjourney-taipei
 checked: 2026-12-10
