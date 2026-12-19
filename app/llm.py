@@ -134,7 +134,7 @@ CATEGORIES = {
 # 끝난 이벤트는 사람이 그 카테고리에 "listed": False를 적어 목록에서 뺀다. 날짜로 자동 판단하지 않는다
 # (이벤트가 끝나도 보상 수령 기한이 남는 등 '끝났다'의 기준이 공지마다 달라서).
 # 목록에서 빠진 카테고리도 문서는 그대로 쓴다: 다른 카테고리 문의의 2차 찾기·추천 대상이고, 이전 대화의 이름 표시에도 쓰인다.
-MAX_LISTED = 8
+MAX_LISTED = 6
 _newest = sorted(enumerate(CATEGORIES), key=lambda x: (CATEGORIES[x[1]]["added"], x[0]), reverse=True)
 CATEGORY_ORDER = [cid for _, cid in _newest]  # 최신순
 LISTED = set([cid for cid in CATEGORY_ORDER if CATEGORIES[cid].get("listed", True)][:MAX_LISTED])  # 챗봇에서 고를 수 있는 카테고리
