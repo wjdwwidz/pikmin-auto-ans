@@ -34,7 +34,8 @@
   .bot a { color:#1f7a44; word-break:break-all; }
   .tag { font-size:11px; opacity:.75; display:block; margin-bottom:3px; }
   .cats { display:flex; flex-direction:column; align-items:center; gap:8px; }
-  .cats .cat { width:180px; }
+  /* 버튼 너비는 글자 길이에 맞춰 늘어난다 (짧은 이름은 180px, 길어도 말풍선 너비까지). 넘치면 낱말 단위로 줄바꿈 */
+  .cats .cat { min-width:180px; max-width:100%; word-break:keep-all; }
   .cat { border:1px solid #2fae5f; background:#fff; color:#2fae5f; border-radius:999px; padding:7px 14px; font-size:14px; cursor:pointer; }
   .cat.on { background:#2fae5f; color:#fff; }
   form { display:flex; gap:8px; padding:10px; border-top:1px solid #e3e3e3; }
@@ -96,7 +97,7 @@ function noticeText(id) {
 // 카테고리 버튼이 들어 있는 말풍선 (k: 애니메이션용 말풍선 키)
 const picker = (text, k) => `
     <div class="msg bot" data-k="${k}">${esc(text)}
-<div class="cats" style="margin-top:8px">${cats.map(c =>
+<div class="cats" style="margin-top:8px">${cats.filter(c => c.listed).map(c =>
       `<button class="cat ${c.id === category ? "on" : ""}" data-id="${c.id}">${esc(c.label)}</button>`).join("")}</div></div>`;
 
 function render() {
