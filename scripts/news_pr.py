@@ -190,7 +190,8 @@ def draft(slug: str, date: str, raw: Path, prev: Path | None, doc: Path | None,
                 f"<current>\n{doc.read_text(encoding='utf-8')}\n</current>\n\n"
                 f"<old_source>\n{old_text}\n</old_source>\n\n<new_source url=\"{url}\">\n{new_text}\n</new_source>")
     else:
-        rel = "".join(f"<related url=\"{u}\">\n{t}\n</related>\n" for u, t in related)
+        # 관련 문서는 본문이 아니라 섹션 목록(번호·제목)만 보여 준다. 본문을 주면 그 내용을 이 문서에 옮겨 써 버린다.
+        rel = "".join(f"<related url=\"{u}\">\n{outline(t)}\n</related>\n" for u, t in related)
         if parent:
             head = (f"공지 '{parent[0]}'({parent[1]})에서 링크를 따라가 받은 관련 페이지다. 공지와 세트로 쓰일 요약 문서를 새로 써라. "
                     f"category는 TBD. 섹션 접두어는 영문 대문자 두 자로 정하고, 이미 쓰는 접두어({taken})와 겹치지 않게 한다.\n")
@@ -198,10 +199,14 @@ def draft(slug: str, date: str, raw: Path, prev: Path | None, doc: Path | None,
             head = (f"새 공지다. 요약 문서를 새로 써라. category는 아직 정하지 않았으니 TBD로 둔다. "
                     f"섹션 접두어는 공지 내용에 맞는 영문 대문자 하나로 정하고, 이미 쓰는 접두어({taken})와 겹치지 않게 한다.\n")
         user = (head
-                + "원문에서 링크는 '글자(주소)'로 표시되어 있다. '여기에서 확인하세요'처럼 링크 글자만으로는 뜻이 없는 문장을 그대로 옮기지 않는다.\n"
-                + ("- 링크 주소가 아래 <related> 문서의 원문이면, 그 내용을 이 문서에 옮겨 쓰지 말고 "
-                   "'- [연결] <그 섹션의 원문 사실 한 줄> (<related 문서의 섹션 번호>)' 줄로 가리킨다 (작성 규칙의 [연결]).\n" if related else "")
-                + "- 그 밖의 링크(다른 공지 등)는 무엇에 대한 링크인지와 주소를 함께 적는다.\n\n"
+                + "- 머리말의 page는 이 <source> 페이지의 제목이다 (링크를 건 공지의 제목이 아니다). 한국어로만 쓴다.\n"
+                "- <source>에 있는 사실만 쓴다. <related>는 다른 문서의 섹션 목록일 뿐이니 거기서 내용을 가져오지 않는다.\n"
+                "- 원문에서 링크는 '글자(주소)'로 표시되어 있다. '여기에서 확인하세요'처럼 링크 글자만으로는 뜻이 없는 문장을 그대로 옮기지 않는다.\n"
+                + ("- 링크 주소가 <related>의 url과 같으면 주소를 쓰지 않는다. 그 링크가 나온 섹션에 "
+                   "'- [연결] <거기서 확인할 수 있는 것> (<섹션 번호>)' 줄을 쓴다. 섹션 번호는 <related> 목록에 있는 것 하나만 쓰고 "
+                   "범위(XX-00~XX-05)로 쓰지 않는다. 여러 섹션이 해당하면 줄을 나눠 쓰되 링크 하나에 3줄까지.\n" if related else "")
+                + "- 그 밖의 링크 중 고객 안내에 필요한 것(다른 공지, 등록·구매 페이지)만 무엇에 대한 링크인지와 주소를 일반 글자로 적는다. "
+                "SNS·지도·약관 링크는 쓰지 않고, 링크만 모은 섹션을 만들지 않는다. 마크다운 링크([글자](주소))를 쓰지 않는다.\n\n"
                 f"<source url=\"{url}\">\n{new_text}\n</source>\n\n{rel}")
     model = os.environ.get("NEWS_PR_MODEL") or os.environ.get("OPENAI_MODEL")
     resp = openai.OpenAI().chat.completions.create(
@@ -210,7 +215,24 @@ def draft(slug: str, date: str, raw: Path, prev: Path | None, doc: Path | None,
                   {"role": "user", "content": user}])
     text = resp.choices[0].message.content.strip()
     text = re.sub(r"^```\w*\n|\n```$", "", text)  # 지시를 어기고 감싼 경우
-    return text + "\n"
+    return fix_header(text, url, date, new=not doc) + "\n"
+
+
+def fix_header(text: str, url: str, date: str, new: bool) -> str:
+    """머리말의 url·checked(새 문서는 category도)는 AI가 쓴 값 대신 실제 값으로 맞춘다 (관련 문서에 공지 주소를 적는 실수가 있었다)."""
+    m = re.match(r"---\n(.*?)\n---\n", text, flags=re.S)
+    if not m:
+        return text
+    head = m[1]
+    for key, val in (("url", url), ("checked", date)) + ((("category", "TBD"),) if new else ()):
+        line = f"{key}: {val}"
+        head = re.sub(rf"^{key}:.*$", lambda _: line, head, flags=re.M) if re.search(rf"^{key}:", head, flags=re.M) else head + "\n" + line
+    return f"---\n{head}\n---\n" + text[m.end():]
+
+
+def outline(text: str) -> str:
+    """요약 문서의 섹션 목록: '번호 제목' 한 줄씩."""
+    return "\n".join(f"{i} {t}" for i, t in re.findall(r"^#{1,3} ([A-Z]{1,2}-\d{2}) (.+)$", text, flags=re.M))
 
 
 def new_prefixes(text: str) -> set[str]:
