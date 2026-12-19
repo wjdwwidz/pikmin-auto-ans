@@ -4,9 +4,9 @@
 - 처음 보는 공지 → news-<페이지 이름>_<오늘 날짜>.html 로 저장
 - 이미 받은 공지라도 본문(<main>)이 바뀌었으면 새 날짜로 하나 더 저장 (덮어쓰지 않음, data/raw/README.md 규칙)
 - 같은 날 이미 저장한 파일이 있으면 건너뜀
-- 요약(data/policy)·sources.json 반영은 사람이 직접 한다.
+- --pr: 새로 저장한 공지마다 요약 문서 초안 PR을 dev 앞으로 연다 (scripts/news_pr.py). 병합·sources.json 반영은 사람이 한다.
 
-사용: python scripts/fetch_news.py [--limit 5] [--notify]
+사용: python scripts/fetch_news.py [--limit 5] [--notify] [--pr]
 환경 변수 RAW_DIR 로 저장 폴더를 바꿀 수 있다 (테스트용).
 """
 import argparse
@@ -61,11 +61,12 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--limit", type=int, default=5, help="확인할 최신 공지 수 (기본 5)")
     ap.add_argument("--notify", action="store_true", help="새로 저장한 게 있으면 macOS 알림")
+    ap.add_argument("--pr", action="store_true", help="새로 저장한 공지마다 요약 초안 PR을 dev 앞으로 연다")
     args = ap.parse_args()
 
     today = datetime.now(KST).strftime("%Y-%m-%d")
     RAW_DIR.mkdir(parents=True, exist_ok=True)
-    new, changed, failed = [], [], []
+    new, changed, failed, saved = [], [], [], []
 
     for post in latest_posts(args.limit):
         slug = post["url"].rstrip("/").split("/")[-1]
@@ -87,6 +88,7 @@ def main() -> int:
         else:
             new.append(f"{slug} — {title}")
         out.write_text(page, encoding="utf-8")
+        saved.append((out, title))
 
     print(f"[{datetime.now(KST):%Y-%m-%d %H:%M}] 최신 {args.limit}개 확인 → {RAW_DIR}")
     for label, items in (("새 공지", new), ("내용 바뀜", changed), ("실패", failed)):
@@ -95,8 +97,22 @@ def main() -> int:
     if not (new or changed or failed):
         print("  변경 없음")
 
+    prs = []
+    if args.pr:
+        from news_pr import open_pr  # openai 의존성은 --pr 일 때만
+        for path, title in saved:
+            try:
+                res = open_pr(path, title)
+            except Exception as e:  # PR 실패가 원문 저장 결과를 막지 않게
+                res = f"PR 실패: {path.name} ({e})"
+                failed.append(res)
+            prs.append(res)
+            print(f"  {res}")
+
     if args.notify and (new or changed):
-        notify(f"새 공지 {len(new)}개, 바뀐 공지 {len(changed)}개를 data/raw에 저장했습니다.")
+        opened = sum(r.startswith("PR: ") for r in prs)
+        notify(f"새 공지 {len(new)}개, 바뀐 공지 {len(changed)}개를 data/raw에 저장했습니다."
+               + (f" 요약 초안 PR {opened}개를 열었습니다." if opened else ""))
     return 1 if failed else 0
 
 
