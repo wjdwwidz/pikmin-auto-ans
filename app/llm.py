@@ -65,6 +65,7 @@ CATEGORIES = {
     },
     "community-day": {
         "added": "2026-11-30",
+        "listed": False,  # 끝난 이벤트라 첫 화면 목록에서 뺌 (12/12~13 종료)
         "label": "12월 커뮤니티 데이",
         "thumbnail": "https://lh3.googleusercontent.com/97-lwsp1isBfVkAJJLflXbxKP8iko1MlBzLfnyY_CjoTeYT0k36pkPaeOaG_5hOjlXxRhfDrnflz0IccjoRqih0EbEoeoSd9UkfCFI_DNPY=w800-e365",
         "scope": "12월 커뮤니티 데이(12/12~13) 일정·빅 플라워 보너스·꽃 배지·모종 보너스·번들 팩·스페셜 임무 티켓",
@@ -79,6 +80,7 @@ CATEGORIES = {
     },
     "partywalk-kobe": {
         "added": "2026-11-27",
+        "listed": False,  # 끝난 이벤트라 첫 화면 목록에서 뺌 (라이브 11/21~22, 온라인 11/27~29 종료)
         "label": "Pikmin Bloom Journey 고베",
         "thumbnail": "https://lh3.googleusercontent.com/rCrjLRHKq22hlqQzHPEGZwTQxqGleVtfnQzvpWfotqNBA-z2mx-mhSvkFs9p1JwRKXe4hq0-2JAXuth1rV53ddfvvrrIwg6fd0JPviq50UM=w800-e365",
         "scope": "Pikmin Bloom Journey 2026 고베(라이브 이벤트·온라인 Challenge Anywhere)와 사전 이벤트(공식 산책 파티·큰 축제 버섯) 일정·티켓·보상",
@@ -128,12 +130,14 @@ CATEGORIES = {
 }
 
 
-# 챗봇 첫 화면에는 최근에 넣은 카테고리부터 MAX_LISTED개만 보여 준다 (넣은 날이 같으면 아래에 적힌 것이 더 최신).
+# 챗봇 첫 화면의 카테고리 목록: 최근에 넣은 것부터(넣은 날이 같으면 아래에 적힌 것이 더 최신) MAX_LISTED개까지.
+# 끝난 이벤트는 사람이 그 카테고리에 "listed": False를 적어 목록에서 뺀다. 날짜로 자동 판단하지 않는다
+# (이벤트가 끝나도 보상 수령 기한이 남는 등 '끝났다'의 기준이 공지마다 달라서).
 # 목록에서 빠진 카테고리도 문서는 그대로 쓴다: 다른 카테고리 문의의 2차 찾기·추천 대상이고, 이전 대화의 이름 표시에도 쓰인다.
-MAX_LISTED = 5
+MAX_LISTED = 8
 _newest = sorted(enumerate(CATEGORIES), key=lambda x: (CATEGORIES[x[1]]["added"], x[0]), reverse=True)
 CATEGORY_ORDER = [cid for _, cid in _newest]  # 최신순
-LISTED = set(CATEGORY_ORDER[:MAX_LISTED])     # 챗봇에서 고를 수 있는 카테고리
+LISTED = set([cid for cid in CATEGORY_ORDER if CATEGORIES[cid].get("listed", True)][:MAX_LISTED])  # 챗봇에서 고를 수 있는 카테고리
 
 IMAGE_RE = r"^!\[([^\]]*)\]\((https://[^)\s]+)\)[ \t]*\n?"  # 문서 속 이미지 줄: ![설명](https://...)
 # {섹션 번호: [{"alt", "url"}]} — 답변 근거 섹션의 본문 이미지(정보성)를 채팅 화면에 붙일 때 쓴다.
