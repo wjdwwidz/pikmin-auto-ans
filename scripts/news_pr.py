@@ -124,7 +124,7 @@ def fetch_related(kind: str, name: str, url: str, date: str, raw_dir: Path) -> P
     return out
 
 
-def collect_related(raw: Path, date: str) -> tuple[list[dict], list[str]]:
+def collect_related(raw: Path, date: str, skip_existing: bool = True) -> tuple[list[dict], list[str]]:
     """공지에서 2단계까지 따라가 받은 관련 페이지 목록과, 건너뛴 이유 목록.
     항목: {kind, name, url, raw, target, children(이 페이지가 링크한 FAQ의 url)}. 초안을 쓸 순서(FAQ 먼저)로 돌려준다."""
     items, skipped = {}, []
@@ -132,7 +132,7 @@ def collect_related(raw: Path, date: str) -> tuple[list[dict], list[str]]:
     def add(kind, name, url) -> bool:
         if url in items:
             return True
-        if list(POLICY.glob(f"*/{kind}-{name}.md")):
+        if skip_existing and list(POLICY.glob(f"*/{kind}-{name}.md")):
             skipped.append(f"{url} — 이미 요약 문서가 있음")
             return False
         if len(items) >= MAX_RELATED:
@@ -174,9 +174,14 @@ def existing_doc(slug: str) -> Path | None:
     return hits[0] if hits else None
 
 
+def draft_model(model: str | None = None) -> str:
+    """초안을 쓰는 모델: NEWS_PR_MODEL, 없으면 서비스 모델(OPENAI_MODEL)."""
+    return model or os.environ.get("NEWS_PR_MODEL") or os.environ.get("OPENAI_MODEL") or ""
+
+
 def draft(slug: str, date: str, raw: Path, prev: Path | None, doc: Path | None,
           url: str = "", related: list[tuple[str, str]] = (), parent: tuple[str, str] | None = None,
-          used: set[str] = frozenset()) -> str:
+          used: set[str] = frozenset(), model: str | None = None) -> str:
     """related: 본 공지와 세트로 만든 관련 문서 [(원문 주소, 초안)]. parent: 관련 페이지 초안일 때 링크를 건 공지 (제목, 주소)."""
     rules = RULES.read_text(encoding="utf-8") if RULES.exists() else ""
     example = (doc or POLICY / "community-day" / "news-dec26-communityday.md").read_text(encoding="utf-8")
@@ -208,7 +213,7 @@ def draft(slug: str, date: str, raw: Path, prev: Path | None, doc: Path | None,
                 + "- 그 밖의 링크 중 고객 안내에 필요한 것(다른 공지, 등록·구매 페이지)만 무엇에 대한 링크인지와 주소를 일반 글자로 적는다. "
                 "SNS·지도·약관 링크는 쓰지 않고, 링크만 모은 섹션을 만들지 않는다. 마크다운 링크([글자](주소))를 쓰지 않는다.\n\n"
                 f"<source url=\"{url}\">\n{new_text}\n</source>\n\n{rel}")
-    model = os.environ.get("NEWS_PR_MODEL") or os.environ.get("OPENAI_MODEL")
+    model = draft_model(model)
     resp = openai.OpenAI().chat.completions.create(
         model=model,
         messages=[{"role": "system", "content": PROMPT.format(date=date, rules=rules, example=example)},
@@ -259,6 +264,7 @@ def pr_body(slug: str, title: str, doc: Path | None, target: str,
         f"- 공지 [{title}]({url}) {'내용 변경 반영' if doc else '새 요약 문서 초안'}: `{target}`",
         *[f"- 관련 문서 초안 (공지에서 링크를 따라감): `{t}` ← {u}" for u, t in related],
         *[f"- 따라가지 않은 링크: {x}" for x in skipped],
+        f"- 초안 모델: `{draft_model()}`",  # 관리자 '초안 검토' 탭이 이 줄에서 모델을 읽는다 (app/experiments.py PR_MODEL)
         "- 공지 자동 확인(`fetch_news.py --pr`)이 AI로 만든 초안. 사실 확인 전에는 병합하지 않는다.",
         "",
         "## 확인 (병합 전 사람이 할 것)",
@@ -266,6 +272,32 @@ def pr_body(slug: str, title: str, doc: Path | None, target: str,
         "",
         "🤖 Generated with [Claude Code](https://claude.com/claude-code)",
     ])
+
+
+def build_drafts(raw: Path, title: str = "", doc: Path | None = None, prev: Path | None = None,
+                 model: str | None = None, skip_existing: bool = True) -> tuple[list, list, list]:
+    """공지 하나의 초안 세트를 만든다 (git·PR 없음). 돌려주는 값: (files, related, skipped)
+    files: [(저장소 경로, 초안)] — FAQ, 상세 페이지, 본 공지 순. related: [(원문 주소, 저장소 경로)]. skipped: 따라가지 않은 링크와 이유.
+    관리자 화면의 초안 실험(app/experiments.py)도 이 함수를 쓴다 (model로 초안 모델을 바꿔 가며)."""
+    m = RAW_NAME.search(raw.name)
+    slug, date = m["slug"], m["date"]
+    target = str((doc or POLICY / "_drafts" / f"news-{slug}.md").relative_to(ROOT))
+    used = used_prefixes()
+    files = []
+    related, skipped = [], []
+    drafts = {}  # 원문 주소 → 초안 (링크한 쪽 초안에 보여 줘 [연결]로 가리키게 한다)
+    if not doc:  # 새 공지만 링크를 따라간다
+        items, skipped = collect_related(raw, date, skip_existing)
+        for it in items:
+            rtext = draft(it["name"], date, it["raw"], None, None, url=it["url"], parent=(title or slug, BASE + slug),
+                          related=[(u, drafts[u]) for u in it["children"]], used=used, model=model)
+            used |= new_prefixes(rtext)
+            drafts[it["url"]] = rtext
+            files.append((it["target"], rtext))
+            related.append((it["url"], it["target"]))
+    text = draft(slug, date, raw, prev, doc, related=list(drafts.items()), used=used, model=model)
+    files.append((target, text))
+    return files, related, skipped
 
 
 def open_pr(raw: Path, title: str = "", dry_run: bool = False) -> str:
@@ -281,21 +313,7 @@ def open_pr(raw: Path, title: str = "", dry_run: bool = False) -> str:
     prev = older[-1] if older else None
     doc = existing_doc(slug)
     target = str((doc or POLICY / "_drafts" / f"news-{slug}.md").relative_to(ROOT))
-    used = used_prefixes()
-    files = []  # [(저장소 경로, 초안)] — FAQ, 상세 페이지, 본 공지 순
-    related, skipped = [], []  # related: [(원문 주소, 저장소 경로)]
-    drafts = {}  # 원문 주소 → 초안 (링크한 쪽 초안에 보여 줘 [연결]로 가리키게 한다)
-    if not doc:  # 새 공지만 링크를 따라간다
-        items, skipped = collect_related(raw, date)
-        for it in items:
-            rtext = draft(it["name"], date, it["raw"], None, None, url=it["url"], parent=(title or slug, BASE + slug),
-                          related=[(u, drafts[u]) for u in it["children"]], used=used)
-            used |= new_prefixes(rtext)
-            drafts[it["url"]] = rtext
-            files.append((it["target"], rtext))
-            related.append((it["url"], it["target"]))
-    text = draft(slug, date, raw, prev, doc, related=list(drafts.items()), used=used)
-    files.append((target, text))
+    files, related, skipped = build_drafts(raw, title, doc=doc, prev=prev)
     title = title or slug
     pr_title = f"feat: 공지 '{title}' {'변경 반영' if doc else '요약 초안'}" + (f" (+ 관련 문서 {len(related)}개)" if related else "")
     if dry_run:
@@ -310,7 +328,7 @@ def open_pr(raw: Path, title: str = "", dry_run: bool = False) -> str:
             out.parent.mkdir(parents=True, exist_ok=True)
             out.write_text(x, encoding="utf-8")
             run("git", "add", t, cwd=wt)
-        run("git", "commit", "-q", "-m", f"{pr_title}\n\n공지 자동 확인이 만든 AI 초안. 사람이 확인 후 병합.", cwd=wt)
+        run("git", "commit", "-q", "-m", f"{pr_title}\n\n공지 자동 확인이 만든 AI 초안 (초안 모델: {draft_model()}). 사람이 확인 후 병합.", cwd=wt)
         run("git", "push", "-q", "-u", "origin", branch, cwd=wt)
         url = run(GH, "pr", "create", "--base", "dev", "--head", branch, "--title", pr_title,
                   "--body", pr_body(slug, title, doc, target, related, skipped), cwd=wt).stdout.strip()

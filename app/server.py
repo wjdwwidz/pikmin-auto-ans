@@ -16,7 +16,7 @@ from fastapi import BackgroundTasks, Cookie, FastAPI, HTTPException, Response
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
-from app import db, evaldb, llm
+from app import db, evaldb, experiments, llm
 
 STATIC = Path(__file__).resolve().parent / "static"
 EVAL_STAMP = re.compile(r"^\d{8}-\d{6}$")
@@ -246,3 +246,68 @@ def admin_eval_batch_note(batch_id: int, body: ChangeNote, admin: str | None = C
     if not evaldb.set_batch_note(batch_id, body.note):
         raise HTTPException(404, "평가 묶음을 찾을 수 없습니다.")
     return {"ok": True}
+
+
+# ---------- 초안 검토 (로컬 전용, data/experiments/) ----------
+# 공지 자동 확인이 올린 초안 PR을 병합 전에 읽어 본다: 초안 내용 + 초안을 쓴 모델. 고른 초안으로 답변도 만들어 볼 수 있다.
+# 초안 세트는 열린 초안 PR, 작업 폴더의 초안, 떠 둔 세트 중에서 고른다.
+# 초안을 새로 쓰는 일은 화면에서 하지 않는다 (make draft-set).
+
+class ExpQuestions(BaseModel):
+    questions: list[str] = Field(max_length=experiments.MAX_QUESTIONS)
+
+
+@app.get("/api/admin/exp")
+def admin_exp(admin: str | None = Cookie(None)):
+    require_admin(admin)
+    prs, pr_error = experiments.draft_prs()
+    return {"notices": experiments.notices(prs), "answer_model": llm.MODEL, "runs": experiments.runs(),
+            "prs": prs, "pr_error": pr_error, "models": experiments.MODELS}
+
+
+@app.put("/api/admin/exp/questions/{slug}")
+def admin_exp_questions(slug: str, body: ExpQuestions, admin: str | None = Cookie(None)):
+    require_admin(admin)
+    if not experiments.SLUG.match(slug):
+        raise HTTPException(404, "공지를 찾을 수 없습니다.")
+    return {"questions": experiments.save_questions(slug, body.questions)}
+
+
+class ExpDraft(BaseModel):
+    slug: str
+    model: str
+
+
+@app.post("/api/admin/exp/drafts")
+def admin_exp_draft(body: ExpDraft, bg: BackgroundTasks, admin: str | None = Cookie(None)):
+    """다른 모델로 초안 세트를 하나 더 만든다 (답변은 만들지 않는다. PR·저장소는 건드리지 않는다)."""
+    require_admin(admin)
+    if not experiments.SLUG.match(body.slug) or body.model not in experiments.MODELS:
+        raise HTTPException(400, "공지와 모델을 선택하세요.")
+    try:
+        meta = experiments.new_run(body.slug, f"new:{body.model}", with_answers=False)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    bg.add_task(experiments.execute, meta["id"])
+    return meta
+
+
+@app.get("/api/admin/exp/runs/{run_id}")
+def admin_exp_detail(run_id: str, admin: str | None = Cookie(None)):
+    require_admin(admin)
+    detail = experiments.detail(run_id)
+    if not detail:
+        raise HTTPException(404, "초안 세트를 찾을 수 없습니다.")
+    return detail
+
+
+@app.post("/api/admin/exp/runs/{run_id}/answers")
+def admin_exp_answers(run_id: str, bg: BackgroundTasks, admin: str | None = Cookie(None)):
+    """고른 초안으로 답변 생성. PR(pr:<번호>)·작업 폴더 초안(repo:<이름>)이면 지금 내용을 새 세트로 떠 두고 그 세트를 돌려준다."""
+    require_admin(admin)
+    try:
+        meta = experiments.start_answers(run_id)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    bg.add_task(experiments.execute, meta["id"])
+    return meta

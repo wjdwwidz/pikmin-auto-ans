@@ -3,7 +3,7 @@ PY  := .venv/bin/python
 UV  := .venv/bin/uvicorn
 PORT ?= 8000
 
-.PHONY: help setup start dev models reset-db eval eval-import fetch-news news-schedule news-unschedule
+.PHONY: help setup start dev models reset-db eval eval-import fetch-news news-schedule news-unschedule draft-set
 
 help:            ## 명령어 목록 보기
 	@grep -E "^[a-z-]+:.*##" Makefile | sed "s/:.*##/\t/"
@@ -30,6 +30,9 @@ eval:            ## 모델 평가(기본 2회 = 한 묶음). 예) make eval MODE
 
 eval-import:     ## eval/results의 결과 파일을 평가 DB(data/eval.db)로 가져오기 (이미 있는 건 건너뜀)
 	$(PY) -m eval.import_results
+
+draft-set:       ## 다른 모델로 초안 세트 만들기 (관리자 '초안 검토' 탭에서 보고 답변 생성. 화면에서도 만들 수 있음). 예) make draft-set NOTICE=jan27-pikminbloomjourney-taipei MODEL=gpt-4.1
+	$(PY) -m app.experiments "$(NOTICE)" "$(MODEL)"
 
 fetch-news:      ## 공지 최신 5개를 확인해 새 글·바뀐 글을 data/raw에 저장 (LIMIT=10 처럼 개수 변경)
 	$(PY) scripts/fetch_news.py --limit $(or $(LIMIT),5)
