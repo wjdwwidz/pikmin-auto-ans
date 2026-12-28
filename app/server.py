@@ -16,7 +16,7 @@ from fastapi import BackgroundTasks, Cookie, FastAPI, HTTPException, Response
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
-from app import db, evaldb, experiments, llm
+from app import db, evaldb, experiments, llm, ontology
 
 STATIC = Path(__file__).resolve().parent / "static"
 EVAL_STAMP = re.compile(r"^\d{8}-\d{6}$")
@@ -64,6 +64,11 @@ def chat_page():
 @app.get("/admin")
 def admin_page():
     return FileResponse(STATIC / "admin.html")
+
+
+@app.get("/ontology")
+def ontology_page():
+    return FileResponse(STATIC / "ontology.html")
 
 
 @app.get("/api/config")
@@ -252,6 +257,19 @@ def admin_eval_batch_note(batch_id: int, body: ChangeNote, admin: str | None = C
     if not evaldb.set_batch_note(batch_id, body.note):
         raise HTTPException(404, "평가 묶음을 찾을 수 없습니다.")
     return {"ok": True}
+
+
+# ---------- 온톨로지 (data/ontology/*.yaml) ----------
+
+@app.get("/api/admin/ontology")
+def admin_ontology(admin: str | None = Cookie(None)):
+    """개념·관계 그래프와 검사 결과. 요청마다 파일을 다시 읽어서 YAML 을 고치고 새로 고침하면 바로 보인다."""
+    require_admin(admin)
+    data = ontology.build()
+    for c in data["categories"]:
+        if c["id"] in llm.CATEGORIES:
+            c["label"] = llm.CATEGORIES[c["id"]]["label"]
+    return data
 
 
 # ---------- 초안 검토 (로컬 전용, data/experiments/) ----------

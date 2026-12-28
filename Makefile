@@ -3,7 +3,7 @@ PY  := .venv/bin/python
 UV  := .venv/bin/uvicorn
 PORT ?= 8000
 
-.PHONY: help setup start dev models reset-db eval eval-import fetch-news news-schedule news-unschedule draft-set
+.PHONY: help setup start dev models reset-db eval eval-import fetch-news news-schedule news-unschedule draft-set ontology-check
 
 help:            ## 명령어 목록 보기
 	@grep -E "^[a-z-]+:.*##" Makefile | sed "s/:.*##/\t/"
@@ -33,6 +33,9 @@ eval-import:     ## eval/results의 결과 파일을 평가 DB(data/eval.db)로 
 
 draft-set:       ## 다른 모델로 초안 세트 만들기 (관리자 '초안 검토' 탭에서 보고 답변 생성. 화면에서도 만들 수 있음). 예) make draft-set NOTICE=jan27-pikminbloomjourney-taipei MODEL=gpt-4.1
 	$(PY) -m app.experiments "$(NOTICE)" "$(MODEL)"
+
+ontology-check:  ## 온톨로지(data/ontology/*.yaml) 검사: 없는 섹션 ID, 정의 안 된 개념·관계. 화면은 서버 실행 후 /ontology
+	$(PY) -m app.ontology
 
 fetch-news:      ## 공지 최신 5개를 확인해 새 글·바뀐 글을 data/raw에 저장 (LIMIT=10 처럼 개수 변경)
 	$(PY) scripts/fetch_news.py --limit $(or $(LIMIT),5)
