@@ -1,0 +1,73 @@
+# 온톨로지 공통 규칙 (모든 카테고리 파일이 따른다)
+#
+# 파일: data/ontology/<카테고리>.yaml 하나가 카테고리 하나. common.yaml 은 여러 카테고리에 걸친 개념.
+# 근거: data/policy/<카테고리>/*.md 의 섹션. 모든 사실에 sources(섹션 ID)를 단다.
+#       문서에 없는 해석은 interpretation: true, 문서에 없는 정보는 unknowns 에 둔다.
+# 검사: make ontology-check  (없는 섹션 ID, 정의 안 된 개념·관계·종류를 잡는다)
+# 화면: 관리자 로그인 후 /ontology
+#
+# 개념(concepts)에 쓸 수 있는 항목
+#   type            아래 types 중 하나
+#   name            화면에 보일 이름 (없으면 개념 ID)
+#   definition      한 줄 정의
+#   synonyms        고객이 쓸 수 있는 다른 표현
+#   is_a / part_of  상위 개념 / 속한 개념 (개념 ID)
+#   facts / rules / exceptions / steps
+#                   문장 목록. 문장마다 근거가 다르면 {text: ..., sources: [...]} 로 쓴다
+#   periods         날짜. {what: 무엇의 날짜인지, start:, end:, tz: 시간 기준}
+#   interpretation_rules   문서에 없는 해석. {text:, basis:}
+#   conflict_note   문서끼리 어긋나거나 모호한 점
+#   sources         이 개념 전체의 근거 섹션 ID
+#   anchor: true    문서가 따로 정의하지 않는 기본 용어 (다른 개념을 잇는 용도)
+#
+# 관계(relations): [주어, 관계, 대상] 또는 {s:, p:, o:, sources: [...], note:, interpretation: true}
+
+types:
+  기능: 앱에 계속 있는 기능·콘텐츠
+  이벤트: 기간이 정해진 행사·캠페인
+  티켓: 돈이나 코인으로 사는 참가권·패스
+  임무: 완료하면 보상을 받는 과제
+  보상: 임무·이벤트로 받는 것
+  아이템: 게임 안에서 쓰는 물건
+  피크민: 피크민과 데코피크민 종류
+  꽃: 꽃·꽃잎·정수 종류
+  장소: 실제 장소나 게임 속 지점
+  상태: 피크민이나 탐험이 놓이는 상태
+  조작: 유저가 화면에서 하는 동작
+  절차: 순서가 있는 방법
+  규칙: 조건·제한·예외
+  계정: 어카운트와 연동
+  개념: 그 밖의 용어
+
+predicates:
+  is_a: 의 한 종류다
+  part_of: 의 일부다
+  contains: 을(를) 포함한다
+  has: 을(를) 가진다
+  attaches: 에 딸려 온다
+  starts: 을(를) 시작한다
+  uses: 을(를) 쓴다
+  triggers: 을(를) 일으킨다
+  guards: 을(를) 지킨다
+  produces: 을(를) 결과로 낸다
+  raises_upgrade_chance_of: 의 업그레이드 확률을 높인다
+  grants: 을(를) 준다
+  causes: 상태로 만든다
+  raises: 을(를) 올린다
+  used_in: 에서 쓰인다
+  strengthens: 을(를) 강하게 한다
+  requires: 이(가) 필요하다
+  sold_at: 에서 판다
+  grows_into: (으)로 자란다
+  blooms_as: (으)로 핀다
+  boosts: 을(를) 빠르게·많게 한다
+  overrides: 대신 적용된다
+  precedes: 에 앞서 열린다
+  announces: 을(를) 예고한다
+  appears_in: 에 나타난다
+  celebrates: 을(를) 기념한다
+  counterpart_of: 와(과) 짝이 되는 이벤트다
+  excludes: 을(를) 제외한다
+  restricts: 을(를) 제한한다
+  resolves: 을(를) 해결한다
+  follows_up: 이(가) 끝난 뒤 이어진다

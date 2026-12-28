@@ -1,0 +1,319 @@
+# 공통 개념 (v0.1)
+# 여러 카테고리 문서에 함께 나오는 개념. 문장마다 근거 카테고리가 달라서 문장 단위로 sources 를 단다.
+# 규칙은 _schema.yaml 참고.
+
+meta:
+  category: common
+  label: 공통 개념
+  version: 0.1
+  checked: 2026-12-28
+
+concepts:
+
+  # ── 문서가 따로 정의하지 않는 기본 용어 ─────────────
+  피크민:
+    type: 피크민
+    anchor: true
+
+  데코피크민:
+    type: 피크민
+    is_a: 피크민
+    anchor: true
+    facts:
+      - {text: 홀리데이 이벤트 기간에는 데코피크민이 모든 버섯에 약간 더 강하다., sources: [H-05]}
+
+  숍:
+    type: 기능
+    synonyms: [앱 내 숍, 게임 내 숍, 공식 숍]
+    anchor: true
+
+  코인:
+    type: 아이템
+    anchor: true
+
+  꽃잎:
+    type: 꽃
+    anchor: true
+    facts:
+      - {text: 일반 하양·노랑·빨강·파랑 꽃잎을 주위에 심으면 빅 플라워가 핀다., sources: [F-01, C-01]}
+
+  # ── 엽서·꽃·모종 ──────────────────────────
+  엽서:
+    type: 아이템
+    facts:
+      - {text: 엽서를 받을 때 드물게 동굴 지도가 첨부된다., sources: [S-02, Q-05]}
+      - {text: Pikmin Bloom Journey 기간에는 이벤트 한정 디자인 엽서를 얻는다., sources: [CA-02, TC-02, PJ-05, KJ-02]}
+      - {text: 이벤트 엽서에는 얻은 장소의 사진과 이름이 들어간다., sources: [CA-02, TC-02]}
+      - {text: '"피크민 4" 연동 특전으로 특별한 엽서를 받는다.', sources: [P-02]}
+
+  빅플라워:
+    type: 기능
+    name: 빅 플라워
+    facts:
+      - {text: 주위에 꽃잎을 심으면 핀다. 어떤 꽃으로 피는지는 달마다 예보로 안내된다., sources: [F-01]}
+      - {text: 커뮤니티 데이에는 정해진 꽃(12월은 애기괭이밥)으로 핀다., sources: [C-01]}
+      - {text: 탐험에 파견 중인 피크민은 빅 플라워에 꽃잎을 줄 수 없다., sources: [S-03]}
+      - {text: 홀리데이 이벤트 도전 임무는 스테이지 중앙의 빅 플라워를 완료하면 금색 모종 1개를 준다., sources: [H-01]}
+
+  정수:
+    type: 꽃
+    synonyms: [꽃 정수]
+    facts:
+      - {text: 버섯을 처리해 얻은 과일에서 얻는다., sources: [F-02]}
+      - {text: 탐험에 파견 중인 피크민에게는 정수를 줄 수 없다., sources: [S-03]}
+      - {text: 라이브 이벤트 스페셜 스폿에서 이벤트 꽃의 정수를 얻는다., sources: [KJ-04, PJ-03]}
+    conflict_note: >
+      홀리데이 공지의 '계절 엑기스'(H-02)와 Challenge Anywhere 공지의 '시즌 정수'(CA-03, TC-03)가
+      같은 아이템인지는 문서로 알 수 없다.
+
+  모종:
+    type: 아이템
+    facts:
+      - {text: 화분에서 자란다. 이벤트에 따라 자라는 속도가 달라진다., sources: [C-03, S-09]}
+
+  금모종:
+    type: 아이템
+    name: 금 모종
+    is_a: 모종
+    synonyms: [금색 모종, 금 모종]
+    facts:
+      - {text: 정해진 데코피크민으로 자라는 모종. 이벤트 보상으로 받는다., sources: [H-01, CA-01, TC-02, PJ-05]}
+    interpretation_rules:
+      - text: 공지에 따라 '금색 모종'(홀리데이)과 '금 모종'(Journey)으로 다르게 적지만 같은 것을 가리킨다.
+        basis: H-01, H-02, CA-01, TC-02
+
+  모종서치:
+    type: 기능
+    name: 모종 서치
+    facts:
+      - {text: 모종 보너스 이벤트 기간에는 쓸 때마다 모종 2개를 확정으로 얻는다., sources: [S-09]}
+      - {text: 라이브 이벤트 티켓 효과로 모종 서치 아이템 수가 늘어난다., sources: [KJ-04, PJ-03]}
+
+  # ── 버섯 ──────────────────────────────────
+  버섯전투:
+    type: 기능
+    name: 버섯 전투
+    facts:
+      - {text: 탐험에 파견 중이거나 휴식 중인 피크민은 버섯 전투에 나갈 수 없다., sources: [S-01, Q-18]}
+      - {text: 12월에는 머리에 애기괭이밥이 만개한 피크민이 좀 더 강하다., sources: [F-00]}
+
+  축제버섯:
+    type: 기능
+    name: 거대 축제 버섯
+    is_a: 버섯전투
+    synonyms: [축제 버섯, 거대 축제 버섯, 큰 축제 버섯]
+    definition: Pikmin Bloom Journey 기간에 이벤트 지역에 나오는 한정 버섯.
+    rules:
+      - {text: 참가 인원 제한이 없다., sources: [CA-03, TC-03, KJ-04, PJ-03]}
+      - {text: 5명 이상 참가 중이어도 하루 3회 무료 전투로 참가할 수 있다. 다 쓰면 버섯 재충전 티켓이 필요하다., sources: [CA-03, TC-03, KJ-04]}
+      - {text: 버섯 전투 확성기를 쓸 수 없고 도중에 취소할 수 없다., sources: [CA-03, TC-03, KJ-04]}
+      - {text: 이벤트 티켓이 없으면 보이지 않는다., sources: [CA-03, TC-03, KJ-04, PJ-03]}
+    exceptions:
+      - {text: 고베 사전 이벤트의 '미리 체험' 기간에는 티켓 없이 모든 유저에게 나타났다., sources: [K-02]}
+
+  미스터리상자:
+    type: 보상
+    name: 미스터리 상자
+    facts:
+      - {text: 홀리데이 이벤트의 특이 버섯을 파괴하면 스노 글로브 등이 담긴 미스터리 상자를 얻는다., sources: [H-05]}
+      - {text: 축제 버섯을 이벤트 종료 전에 파괴하면 그달 이벤트 미스터리 상자를 확정으로 얻는다., sources: [CA-03, TC-03, KJ-04, PJ-03]}
+
+  버섯재충전티켓:
+    type: 아이템
+    name: 버섯 재충전 티켓
+    synonyms: [재충전 티켓]
+    facts:
+      - {text: 하루 무료 전투를 다 쓴 뒤 축제 버섯에 참가할 때 필요하다., sources: [CA-03, TC-03, K-02]}
+    conflict_note: 홀리데이 선물 팩의 '버섯 회복 티켓'(H-06)과 같은 아이템인지는 문서로 알 수 없다.
+
+  버섯전투확성기:
+    type: 아이템
+    name: 버섯 전투 확성기
+    synonyms: [확성기, 메가폰, 버섯 배틀 메가폰]
+    facts:
+      - {text: 축제 버섯 전투에서는 쓸 수 없다., sources: [CA-03, TC-03, KJ-04]}
+      - {text: 홀리데이 이벤트의 거대 특이 버섯 출현일에는 하루 최대 3회 쓸 수 있다., sources: [H-05]}
+    interpretation_rules:
+      - text: "'확성기'(CA-03, TC-03)와 '메가폰'(KJ-04, H-05)은 같은 아이템의 다른 번역으로 본다."
+        basis: 같은 축제 버섯 규칙을 CA-03 은 확성기, KJ-04 는 메가폰으로 적었다.
+
+  # ── 임무·코스튬 ───────────────────────────
+  스페셜임무:
+    type: 임무
+    name: 스페셜 임무
+    synonyms: [특별 임무, 스페셜 임무]
+    facts:
+      - {text: 티켓을 사면 참가하는 임무. 정해진 기한까지 완료해야 한다., sources: [C-04, H-07, CA-01, TC-05]}
+      - {text: Journey 이벤트의 스페셜 임무는 이벤트 기간에만 표시되고 끝난 뒤에는 완료할 수 없다., sources: [CA-01, TC-05]}
+
+  Mii코스튬:
+    type: 아이템
+    name: Mii 코스튬
+    anchor: true
+
+  한정풍선:
+    type: 아이템
+    name: 이벤트 한정 풍선
+    is_a: Mii코스튬
+    definition: Pikmin Bloom Journey 티켓에 포함된 Mii 코스튬. 이벤트마다 이름과 수령 기한이 다르다.
+    facts:
+      - {text: 티켓 보유자에게 배포되고 앱을 실행하면 아이템 상자에 들어온다., sources: [CA-04, TC-04, PJ-03, KJ-04]}
+      - {text: 배포 시작 뒤에 티켓을 사면 구매 후 약 10분 안에 지급된다., sources: [CA-04, TC-04, PJ-03, KJ-04]}
+      - {text: 정해진 기한까지 수령해야 한다., sources: [CA-04, TC-04, PJ-03, KJ-04]}
+
+  피크민바이저:
+    type: 아이템
+    name: 피크민 바이저
+    is_a: Mii코스튬
+    synonyms: [바이저, 선바이저, 피크민 선바이저]
+    facts:
+      - {text: 앱 내 숍에서 따로 판다. 이미 가진 색은 다시 살 수 없다., sources: [CA-04, TC-04, KJ-04]}
+    conflict_note: 현장 굿즈인 '피크민 종이 선바이저'(KJ-04, PJ-01)는 실물이고, 이것은 Mii용 게임 아이템이다.
+
+  # ── Pikmin Bloom Journey ─────────────────
+  PikminBloomJourney:
+    type: 이벤트
+    name: Pikmin Bloom Journey
+    synonyms: [저니, 블룸 저니, 피크민 블룸 저니]
+    definition: 피크민과 걸으며 스페셜 임무를 완료해 데코피크민·한정 Mii 코스튬·엽서 등을 받는 유료 이벤트.
+    facts:
+      - {text: 현장에서 걷는 라이브 이벤트와 어디서든 참여하는 온라인 이벤트 두 가지로 열린다., sources: [KJ-00, J-00, PJ-00]}
+      - {text: 일정·티켓 가격·내용·보상이 서로 다르다., sources: [KJ-00, PJ-00]}
+      - {text: 둘 다 참가하려면 티켓을 각각 사야 한다., sources: [KJ-00, CA-05, TC-05, PJ-06]}
+
+  라이브이벤트:
+    type: 이벤트
+    name: 라이브 이벤트
+    part_of: PikminBloomJourney
+    synonyms: [현장 이벤트, 오프라인 이벤트]
+    definition: 이벤트 지역을 직접 걷는 현장 이벤트. 날짜·시간대를 골라 티켓을 산다.
+    facts:
+      - {text: 티켓은 일정별 수량 제한·선착순이다., sources: [KJ-03, PJ-02]}
+      - {text: 한 사람은 이틀 중 하루만 참가한다., sources: [KJ-03, PJ-06]}
+      - {text: 구매 후 일시 변경·환불은 할 수 없다., sources: [KJ-03, PJ-02, PJ-06, LE-04]}
+      - {text: 온라인 이벤트에 없는 것은 스페셜 스폿·참가 기념 굿즈·'선물 스티커(금색)'·'사진 배지' 데코피크민·Mii와 피크민 기념 엽서., sources: [KJ-02, PJ-05]}
+
+  ChallengeAnywhere:
+    type: 이벤트
+    name: Challenge Anywhere (온라인 이벤트)
+    part_of: PikminBloomJourney
+    synonyms: [온라인 이벤트, 원격 이벤트, 챌린지 애니웨어]
+    definition: 현장에 가지 않고 세계 어디서든 참가하는 유료 온라인 이벤트.
+    facts:
+      - {text: 티켓 수량 제한이 없고 누구나 살 수 있다., sources: [CA-00, KJ-01, TC-01, PJ-04]}
+      - {text: 티켓 판매는 이벤트가 끝나기 2시간 전에 끝난다., sources: [CA-00, TC-01]}
+      - {text: "가격은 15,000원(세금 포함, 원화 결제 기준). 다른 통화는 환산 가격.", sources: [CA-00, KJ-01, TC-01, PJ-04]}
+
+  로제트데코피크민:
+    type: 피크민
+    name: "'로제트' 데코피크민"
+    is_a: 데코피크민
+    synonyms: [로제트, 로제트 피크민]
+    facts:
+      - {text: 고베(2026)는 파랑 한 종류다., sources: [CA-01, KJ-02, KJ-04]}
+      - {text: 타이베이(2027)는 라이브·온라인 모두 하양 한 종류이고 배지 설명 문구만 다르다., sources: [PJ-05]}
+      - {text: "온라인 이벤트에서는 이벤트 꽃 3,000송이 심기 임무로 금 모종을 받아 뽑는다.", sources: [CA-01, TC-02, PJ-05]}
+      - {text: 라이브 이벤트에서는 이벤트 시작 때 받은 금 모종을 뽑고 스페셜 스폿을 함께 방문한다., sources: [KJ-04, PJ-05]}
+
+  선물스티커데코피크민:
+    type: 피크민
+    name: "'선물 스티커(금색)' 데코피크민"
+    is_a: 데코피크민
+    facts:
+      - {text: 라이브 이벤트에만 있다. 특별 임무 보상으로 금 모종을 받는다., sources: [KJ-02, KJ-04, PJ-03, PJ-05]}
+      - {text: "고베는 노랑(7,000보)과 보라(파랑 수국 3,000송이).", sources: [KJ-04]}
+      - {text: "타이베이는 파랑(7,000보)과 날개(하양 호접란 3,000송이).", sources: [PJ-03, PJ-05]}
+
+  사진배지데코피크민:
+    type: 피크민
+    name: "'사진 배지' 데코피크민"
+    is_a: 데코피크민
+    facts:
+      - {text: 라이브 이벤트에만 있다. 빨강 금 모종을 스페셜 스폿에서 얻는다. 디자인과 개수는 바뀔 수 있다., sources: [KJ-04, PJ-05]}
+
+  # ── 공통 조건 ─────────────────────────────
+  플레이어레벨20:
+    type: 규칙
+    name: 플레이어 레벨 20
+    synonyms: [레벨 20, 20레벨]
+    facts:
+      - {text: 비밀 동굴 탭이 열리는 레벨., sources: [S-00, Q-01]}
+      - {text: 홀리데이 프리미엄 이벤트 패스를 살 수 있는 레벨., sources: [H-02]}
+
+  앱버전요건:
+    type: 규칙
+    name: 필요한 앱 버전
+    synonyms: [앱 업데이트, 최신 버전]
+    facts:
+      - {text: 비밀 동굴은 v158 이상., sources: [S-00]}
+      - {text: 애기괭이밥 빅 플라워 표시는 v158 이상., sources: [F-00]}
+      - {text: 핸드벨 데코피크민 표시는 v158 이상., sources: [H-09]}
+      - {text: 커뮤니티 데이 위젯·애셋 표시는 v159 이상., sources: [C-05]}
+      - {text: '"피크민 4" 연동 특전을 못 받으면 최신 버전인지 확인한다.', sources: [P-03]}
+
+  어린이어카운트:
+    type: 계정
+    name: 어린이 어카운트
+    synonyms: [어린이 계정, 키즈 계정]
+    rules:
+      - {text: 라이브 이벤트 티켓을 살 수 없다., sources: [LE-00, PJ-02, KJ-03]}
+      - {text: 라이브 이벤트에 참가할 수 없다., sources: [PJ-06, KJ-03]}
+
+  링크된어카운트:
+    type: 계정
+    name: 링크된 어카운트
+    synonyms: [연동 계정, 로그인 어카운트, 계정 연결]
+    definition: Pikmin Bloom 에 연결한 로그인 수단(Google·Facebook·Apple·닌텐도).
+    facts:
+      - {text: "'설정 > 어카운트 > 링크된 어카운트'에서 확인하고 추가·해지한다.", sources: [P-04, P-05]}
+      - {text: 이벤트 티켓 웹사이트는 Google 또는 Facebook 어카운트로만 로그인한다. 닌텐도·Apple 만 쓰고 있으면 앱에서 Google·Facebook 을 먼저 연결한다., sources: [LE-02, LE-05]}
+
+  시간기준:
+    type: 개념
+    name: 시간 기준
+    synonyms: [현지 시간, 한국 시간, UTC, 시차]
+    definition: 공지의 날짜가 어느 시간대 기준인지. 같은 공지 안에서도 항목마다 다르다.
+    facts:
+      - {text: 이벤트 기간은 대부분 현지 시간(유저가 있는 곳의 시간) 기준이다., sources: [H-00, C-00, CA-00, TC-00]}
+      - {text: "Journey 티켓 판매 시작은 한국 시간, 판매 종료는 현지 시간으로 적혀 있다.", sources: [CA-00, TC-01, PJ-04]}
+      - {text: 고베 온라인 한정 풍선 수령 기한은 현지 시간이 아니라 UTC 기준이다(한국 시간 12월 7일 23:59)., sources: [CA-04]}
+      - {text: 고베 공식 산책 파티 기간은 UTC 기준으로 적혀 있다., sources: [K-01]}
+      - {text: 라이브 이벤트의 현장 일정은 개최지 시간(일본 시간·대만 시간)이다., sources: [KJ-03, KJ-05, PJ-01, PJ-06]}
+    conflict_note: >
+      고베 온라인 티켓 판매 시작을 CA-00 은 '한국 시간 9월 29일 10:00', KJ-01 은 '일본 시간 9월 29일 10:00'으로 적었다.
+      두 시간대가 같아 같은 시각이다.
+
+  이벤트연기취소:
+    type: 규칙
+    name: 이벤트 연기·취소 가능
+    facts:
+      - {text: 이벤트는 예기치 못한 상황으로 연기·취소될 수 있다. 최신 소식은 게임 내 공지와 공식 소셜 미디어에서 확인한다., sources: [C-05, F-04, H-09, K-04, CA-05, TC-06, J-03]}
+      - {text: 라이브 이벤트는 악천후·자연재해로 취소될 수 있다., sources: [KJ-06, PJ-08]}
+
+relations:
+  - {s: 엽서, p: attaches, o: 동굴지도, sources: [S-02, Q-05]}
+  - {s: 금모종, p: grows_into, o: 데코피크민, sources: [H-01, CA-01, TC-02]}
+  - {s: 축제버섯, p: grants, o: 미스터리상자, sources: [CA-03, TC-03]}
+  - {s: 축제버섯, p: requires, o: 버섯재충전티켓, sources: [CA-03, TC-03], note: 하루 무료 전투 3회를 다 쓴 뒤}
+  - {s: 축제버섯, p: restricts, o: 버섯전투확성기, sources: [CA-03, TC-03, KJ-04]}
+  - {s: PikminBloomJourney, p: has, o: 축제버섯, sources: [CA-03, TC-03]}
+  - {s: PikminBloomJourney, p: grants, o: 한정풍선, sources: [K-03, TC-04, PJ-05]}
+  - {s: PikminBloomJourney, p: grants, o: 로제트데코피크민, sources: [CA-01, PJ-05]}
+  - {s: PikminBloomJourney, p: has, o: 스페셜임무, sources: [KJ-00, J-00]}
+  - {s: 라이브이벤트, p: counterpart_of, o: ChallengeAnywhere, sources: [KJ-00, PJ-00]}
+  - {s: 라이브이벤트, p: grants, o: 선물스티커데코피크민, sources: [KJ-04, PJ-05]}
+  - {s: 라이브이벤트, p: grants, o: 사진배지데코피크민, sources: [KJ-04, PJ-05]}
+  - {s: 라이브이벤트, p: excludes, o: 어린이어카운트, sources: [KJ-03, PJ-06]}
+  - {s: 라이브이벤트, p: boosts, o: 모종, sources: [KJ-04, PJ-03], note: 모종 성장 2배}
+  - {s: 라이브이벤트, p: boosts, o: 모종서치, sources: [KJ-04, PJ-03]}
+  - {s: 플레이어레벨20, p: restricts, o: 비밀동굴, sources: [Q-01]}
+  - {s: 플레이어레벨20, p: restricts, o: 프리미엄이벤트패스, sources: [H-02]}
+  - {s: 앱버전요건, p: restricts, o: 비밀동굴, sources: [S-00]}
+  - {s: 앱버전요건, p: restricts, o: 애기괭이밥, sources: [F-00]}
+  - {s: 앱버전요건, p: restricts, o: 핸드벨데코피크민, sources: [H-09]}
+  - {s: 앱버전요건, p: restricts, o: 12월커뮤니티데이, sources: [C-05]}
+
+unknowns:
+  - "'계절 엑기스'와 '시즌 정수'가 같은 아이템인지"
+  - "'버섯 회복 티켓'과 '버섯 재충전 티켓'이 같은 아이템인지"
+  - 하루 무료 전투 횟수가 초기화되는 시각

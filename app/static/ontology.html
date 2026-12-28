@@ -1,0 +1,394 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>온톨로지 (관리자)</title>
+<style>
+  :root { --line:#ddd; --ink:#222; --ink2:#666; --warn:#b26a00; --bad:#c0392b; --link:#2457c5; --surface:#fff; }
+  * { box-sizing:border-box; }
+  [hidden] { display:none !important; }
+  html, body { height:100%; }
+  body { margin:0; font-family:-apple-system,"Apple SD Gothic Neo",sans-serif; background:#f6f7f5; color:var(--ink); font-size:14px; }
+  button { padding:6px 12px; border-radius:8px; border:1px solid var(--line); background:#fff; color:var(--ink); font-size:13px; cursor:pointer; font-family:inherit; }
+  button.on { background:#222; color:#fff; border-color:#222; }
+  a { color:var(--link); }
+  #login { max-width:320px; margin:80px auto; background:#fff; border:1px solid var(--line); border-radius:10px; padding:16px; }
+  #login input { width:100%; padding:10px; font-size:15px; border:1px solid var(--line); border-radius:8px; margin:8px 0; }
+  #login button { background:#222; color:#fff; border-color:#222; padding:9px 16px; }
+  .err { color:var(--bad); font-size:13px; }
+  #app { display:flex; flex-direction:column; height:100vh; }
+  header { padding:12px 16px 8px; background:#fff; border-bottom:1px solid var(--line); }
+  header .row { display:flex; flex-wrap:wrap; gap:8px 12px; align-items:center; }
+  h1 { font-size:18px; margin:0; }
+  .stats { color:var(--ink2); font-size:13px; }
+  .spacer { flex:1; }
+  #q { width:240px; padding:7px 10px; border:1px solid var(--line); border-radius:8px; font-size:14px; font-family:inherit; }
+  .legend { display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; }
+  .legend button { display:inline-flex; align-items:center; gap:6px; padding:4px 10px; font-size:12px; }
+  .legend button.off { opacity:.4; }
+  .dot { width:10px; height:10px; border-radius:50%; display:inline-block; flex:none; }
+  .body { flex:1; min-height:0; display:grid; grid-template-columns: 220px 1fr 350px; }
+  .col { min-height:0; overflow:auto; background:#fff; }
+  #list { border-right:1px solid var(--line); }
+  #detail { border-left:1px solid var(--line); padding:14px 16px 40px; }
+  .grp { position:sticky; top:0; background:#f3f3f3; padding:5px 10px; font-size:12px; color:var(--ink2); display:flex; align-items:center; gap:6px; border-bottom:1px solid #e8e8e8; }
+  .it { padding:6px 10px 6px 26px; cursor:pointer; border-bottom:1px solid #f1f1f1; font-size:13px; }
+  .it:hover { background:#fafafa; } .it.sel { background:#eef5ff; }
+  .it small { color:#999; margin-left:4px; }
+  .none { color:#888; padding:20px; text-align:center; }
+  #center { position:relative; min-height:0; background:#fbfbfa; overflow:hidden; }
+  #center.scroll { overflow:auto; padding:16px 20px 40px; background:#fff; }
+  svg { width:100%; height:100%; display:block; cursor:grab; user-select:none; }
+  svg.pan { cursor:grabbing; }
+  .edge { stroke:#d2d2d2; stroke-width:1; fill:none; vector-effect:non-scaling-stroke; }
+  .edge.hi { stroke:#444; stroke-width:1.6; }
+  .arrow { fill:#444; }
+  .edge.dash { stroke-dasharray:4 3; }
+  .dim { opacity:.12; }
+  .node circle { stroke:#fff; stroke-width:2; cursor:pointer; vector-effect:non-scaling-stroke; }
+  .node.sel circle { stroke:#222; stroke-width:2.5; }
+  .node text { fill:var(--ink); paint-order:stroke; stroke:#fbfbfa; stroke-linejoin:round; pointer-events:none; }
+  .node.sel text { font-weight:700; }
+  .elabel { fill:#444; paint-order:stroke; stroke:#fbfbfa; stroke-linejoin:round; pointer-events:none; text-anchor:middle; }
+  .gtools { position:absolute; left:12px; bottom:12px; right:12px; display:flex; flex-wrap:wrap; gap:6px; align-items:center; pointer-events:none; }
+  .gtools button { pointer-events:auto; white-space:nowrap; }
+  .gtools span { font-size:12px; color:var(--ink2); padding:0 4px; flex-basis:100%; }
+  #tip { position:fixed; z-index:5; max-width:300px; background:#222; color:#fff; font-size:12px; line-height:1.5; padding:7px 10px; border-radius:8px; pointer-events:none; }
+  #tip b { display:block; font-size:13px; } #tip i { font-style:normal; opacity:.75; }
+  h2 { font-size:17px; margin:0 0 6px; }
+  .tags { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:10px; }
+  .tag { display:inline-flex; align-items:center; gap:5px; font-size:12px; padding:2px 8px; border-radius:999px; background:#f1f1f1; color:#444; }
+  .def { font-size:15px; line-height:1.55; margin:6px 0 10px; }
+  .lab { font-size:12px; color:var(--ink2); margin:16px 0 5px; font-weight:600; }
+  #detail ul, #detail ol, #center ul { margin:0; padding-left:20px; line-height:1.6; }
+  #detail li, #center li { margin-bottom:3px; }
+  .src { display:inline-block; font-size:11px; padding:1px 6px; border-radius:4px; background:#eef2f8; color:var(--link); text-decoration:none; margin:2px 3px 0 0; white-space:nowrap; }
+  .src:hover { background:#dfe8f6; }
+  .box { border-radius:8px; padding:8px 10px; font-size:13px; line-height:1.55; margin-top:4px; }
+  .box.warn { background:#fff4e0; border-left:3px solid var(--warn); }
+  .box.interp { background:#f3f0fb; border-left:3px solid #6a4ce2; }
+  .box b { font-weight:600; }
+  table { border-collapse:collapse; width:100%; font-size:13px; }
+  th, td { text-align:left; padding:5px 8px; border-bottom:1px solid #eee; vertical-align:top; }
+  th { font-size:12px; color:var(--ink2); font-weight:600; background:#fafafa; position:sticky; top:0; }
+  td.num { font-variant-numeric:tabular-nums; white-space:nowrap; }
+  tr.past td { color:#999; }
+  table.dates { table-layout:fixed; } td.when { font-variant-numeric:tabular-nums; }
+  .per { padding:6px 0; border-bottom:1px solid #f1f1f1; line-height:1.5; }
+  .per b { display:block; font-weight:600; font-size:13px; }
+  .per .num { font-variant-numeric:tabular-nums; margin-right:8px; }
+  .rel { display:block; padding:4px 0; border-bottom:1px solid #f3f3f3; font-size:13px; line-height:1.5; }
+  .cl { color:var(--link); cursor:pointer; text-decoration:underline; text-decoration-color:#c8d6f0; }
+  .cl:hover { text-decoration-color:var(--link); }
+  .note { color:var(--ink2); font-size:12px; }
+  .card { border:1px solid var(--line); border-radius:10px; padding:12px 14px; margin-bottom:12px; background:#fff; }
+  .card h3 { font-size:14px; margin:0 0 8px; display:flex; align-items:center; gap:6px; }
+  .okline { color:#1f8a4c; font-weight:600; }
+  @media (max-width: 1000px) { .body { grid-template-columns: 200px 1fr; } #detail { grid-column:1 / -1; border-left:0; border-top:1px solid var(--line); max-height:45vh; } }
+</style>
+</head>
+<body>
+<div id="login" hidden>
+  <h1>관리자 로그인</h1>
+  <p class="stats">온톨로지는 관리자만 볼 수 있습니다.</p>
+  <form id="lf"><input id="pw" type="password" placeholder="관리자 비밀번호" autocomplete="current-password">
+  <button>로그인</button> <span id="lerr" class="err"></span></form>
+</div>
+
+<div id="app" hidden>
+  <header>
+    <div class="row">
+      <h1>온톨로지</h1>
+      <span class="stats" id="stats"></span>
+      <span class="spacer"></span>
+      <input id="q" type="search" placeholder="개념·동의어·내용 검색" aria-label="검색">
+      <span id="views">
+        <button data-view="graph" class="on">그래프</button>
+        <button data-view="dates">날짜</button>
+        <button data-view="caution">주의할 점</button>
+        <button data-view="check">검사</button>
+      </span>
+      <a href="/admin">관리자 화면</a>
+    </div>
+    <div class="legend" id="legend" aria-label="카테고리 필터"></div>
+  </header>
+  <div class="body">
+    <div class="col" id="list"></div>
+    <div id="center"></div>
+    <div class="col" id="detail"></div>
+  </div>
+</div>
+<div id="tip" hidden></div>
+
+<script>
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+// 카테고리 색: 카테고리마다 고정 (필터를 바꿔도 색이 바뀌지 않는다). 공통 개념은 회색.
+const COLORS = {"cave-update":"#257de0", "pikmin4-link":"#f47230", "flower-forecast":"#00b894", "holiday-event":"#f2a600",
+                "community-day":"#ee7fac", "partywalk-kobe":"#008a17", "journey-taipei":"#6a4ce2", "common":"#8a8a8a"};
+const SPARE = ["#ec4647"];
+const STMT = [["facts","사실"],["rules","규칙"],["exceptions","예외"],["steps","절차"]];
+let D, byId = {}, out = {}, inn = {}, cats = {}, sel = null, view = "graph", off = new Set(), focus = true, ego = null, query = "";
+
+async function load() {
+  const r = await fetch("/api/admin/ontology");
+  if (r.status === 401) { $("#login").hidden = false; $("#app").hidden = true; return; }
+  if (!r.ok) { document.body.innerHTML = `<p class="none">온톨로지를 읽지 못했습니다 (${r.status}). <code>make ontology-check</code> 로 확인하세요.</p>`; return; }
+  D = await r.json();
+  $("#login").hidden = true; $("#app").hidden = false;
+  for (const c of D.categories) { cats[c.id] = c; if (!COLORS[c.id]) COLORS[c.id] = SPARE.shift() || "#8a8a8a"; }
+  for (const c of D.concepts) { byId[c.id] = c; out[c.id] = []; inn[c.id] = []; }
+  for (const e of D.edges) { out[e.s].push(e); inn[e.o].push(e); }
+  for (const c of D.concepts) c.hay = [c.id, c.name, c.definition, ...c.synonyms, ...STMT.flatMap(([k]) => c[k].map(s => s.text))].join(" ").toLowerCase();
+  $("#stats").textContent = `개념 ${D.concepts.length} · 관계 ${D.edges.length} · 문서 섹션 ${Object.keys(D.sections).length - D.uncited.length}/${Object.keys(D.sections).length} 연결` + (D.issues.length ? ` · 검사 문제 ${D.issues.length}` : "");
+  $("#legend").innerHTML = D.categories.map(c => `<button data-cat="${esc(c.id)}" aria-pressed="true"><span class="dot" style="background:${COLORS[c.id]}"></span>${esc(c.label)} <small>${c.concepts}</small></button>`).join("");
+  layout();
+  const h = decodeURIComponent(location.hash.slice(1));
+  sel = byId[h] ? h : null;
+  render();
+}
+
+$("#lf").onsubmit = async e => {
+  e.preventDefault();
+  const r = await fetch("/api/admin/login", {method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify({password: $("#pw").value})});
+  if (r.ok) { $("#pw").value = ""; load(); } else $("#lerr").textContent = (await r.json()).detail || "로그인 실패";
+};
+
+// ---------- 보이는 개념 ----------
+function visible() {
+  const ids = D.concepts.filter(c => !off.has(c.category) && (!query || c.hay.includes(query))).map(c => c.id);
+  return new Set(ids);
+}
+function pick(id, center) { sel = id; if (!id && ego) vb = null; history.replaceState(null, "", id ? "#" + encodeURIComponent(id) : location.pathname); if (center && id && !focus && view === "graph") centerOn(id); render(); }
+
+// ---------- 배치 (힘 기반, 한 번만 계산) ----------
+const pos = {};
+function layout() {
+  const ids = D.categories.map(c => c.id), R = 400;
+  const anchor = {}; ids.forEach((id, i) => { const a = 2 * Math.PI * i / ids.length; anchor[id] = id === "common" ? [0, 0] : [R * Math.cos(a), R * Math.sin(a)]; });
+  let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647 - .5;
+  for (const c of D.concepts) pos[c.id] = {x: anchor[c.category][0] + rnd() * 200, y: anchor[c.category][1] + rnd() * 200, vx: 0, vy: 0};
+  const N = D.concepts.map(c => c.id);
+  for (let it = 0; it < 320; it++) {
+    const t = 1 - it / 320;
+    for (let i = 0; i < N.length; i++) for (let j = i + 1; j < N.length; j++) {
+      const a = pos[N[i]], b = pos[N[j]]; let dx = a.x - b.x, dy = a.y - b.y, d2 = dx * dx + dy * dy || 1;
+      if (d2 > 160000) continue;
+      const f = 4200 / d2; dx *= f; dy *= f; a.vx += dx; a.vy += dy; b.vx -= dx; b.vy -= dy;
+    }
+    for (const e of D.edges) {
+      const a = pos[e.s], b = pos[e.o], dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 1;
+      const same = byId[e.s].category === byId[e.o].category, f = (d - (same ? 100 : 170)) * (same ? .03 : .008) / d;
+      a.vx += dx * f; a.vy += dy * f; b.vx -= dx * f; b.vy -= dy * f;
+    }
+    for (const c of D.concepts) {
+      const p = pos[c.id], an = anchor[c.category];
+      p.vx += (an[0] - p.x) * .012; p.vy += (an[1] - p.y) * .012;
+      p.x += Math.max(-30, Math.min(30, p.vx)) * t; p.y += Math.max(-30, Math.min(30, p.vy)) * t; p.vx *= .6; p.vy *= .6;
+    }
+  }
+}
+let vb = null;
+function fit() {   // 모든 원이 들어오게, 가운데 칸의 가로세로 비율에 맞춘다
+  const b = $("#center").getBoundingClientRect(), ps = Object.values(pos);
+  const x0 = Math.min(...ps.map(p => p.x)) - 60, x1 = Math.max(...ps.map(p => p.x)) + 160, y0 = Math.min(...ps.map(p => p.y)) - 60, y1 = Math.max(...ps.map(p => p.y)) + 90;
+  const u = Math.max((x1 - x0) / b.width, (y1 - y0) / b.height) || 1;
+  vb = {w: b.width * u, h: b.height * u}; vb.x = (x0 + x1) / 2 - vb.w / 2; vb.y = (y0 + y1) / 2 - vb.h / 2;
+}
+function centerOn(id) {   // 고른 개념과 이웃이 한눈에 들어오게 확대한다
+  const b = $("#center").getBoundingClientRect(); if (!b.width) return;
+  const ps = [id, ...out[id].map(e => e.o), ...inn[id].map(e => e.s)].map(i => pos[i]);
+  const x0 = Math.min(...ps.map(p => p.x)), x1 = Math.max(...ps.map(p => p.x)), y0 = Math.min(...ps.map(p => p.y)), y1 = Math.max(...ps.map(p => p.y));
+  const u = Math.max(.75, (x1 - x0) / Math.max(120, b.width - 220), (y1 - y0) / Math.max(120, b.height - 190));   // 이름표·단추 자리를 px 로 남긴다
+  vb = {w: b.width * u, h: b.height * u}; vb.x = (x0 + x1) / 2 - vb.w / 2 + 60 * u; vb.y = (y0 + y1) / 2 - vb.h / 2 + 30 * u;
+}
+
+// ---------- 그리기 ----------
+function render() {
+  document.querySelectorAll("#views button").forEach(b => b.classList.toggle("on", b.dataset.view === view));
+  document.querySelectorAll("#legend button").forEach(b => { const o = off.has(b.dataset.cat); b.classList.toggle("off", o); b.setAttribute("aria-pressed", String(!o)); });
+  const vis = visible();
+  renderList(vis);
+  $("#center").classList.toggle("scroll", view !== "graph");
+  ({graph: renderGraph, dates: renderDates, caution: renderCaution, check: renderCheck})[view](vis);
+  renderDetail();
+}
+
+function renderList(vis) {
+  let h = "";
+  for (const cat of D.categories) {
+    const items = D.concepts.filter(c => c.category === cat.id && vis.has(c.id)).sort((a, b) => a.name.localeCompare(b.name, "ko"));
+    if (!items.length) continue;
+    h += `<div class="grp"><span class="dot" style="background:${COLORS[cat.id]}"></span>${esc(cat.label)} · ${items.length}</div>`;
+    h += items.map(c => `<div class="it${c.id === sel ? " sel" : ""}" data-id="${esc(c.id)}">${esc(c.name)}<small>${esc(c.type)}</small></div>`).join("");
+  }
+  $("#list").innerHTML = h || `<div class="none">맞는 개념이 없습니다.</div>`;
+}
+$("#list").onclick = e => { const it = e.target.closest(".it"); if (it) pick(it.dataset.id, true); };
+
+const shortPred = p => (D.predicates[p] || p).replace(/^(을\(를\)|의|에서|에|\(으\)로|이\(가\)|와\(과\))\s*/, "");
+function renderGraph(vis) {
+  const box = $("#center").getBoundingClientRect(), egoMode = focus && sel;
+  if (egoMode) { if (!ego || ego.id !== sel) { ego = {id: sel, P: egoLayout(box)}; vb = {x: -box.width / 2, y: -box.height / 2 + 20, w: box.width, h: box.height}; } }
+  else { ego = null; if (!vb) { fit(); if (sel) centerOn(sel); } }
+  if (egoMode) vis = new Set(Object.keys(ego.P));   // 주변만 볼 때는 필터·검색과 상관없이 이웃을 모두 보여 준다
+  const P = egoMode ? ego.P : pos, u = vb.w / (box.width || 1);   // u = 화면 1px 이 그래프에서 몇 단위인가
+  const pairLabels = {};
+  const near = sel ? new Set([sel, ...out[sel].map(e => e.o), ...inn[sel].map(e => e.s)]) : null;
+  const deg = id => out[id].length + inn[id].length;
+  const rad = id => Math.min(13, 4.5 + Math.sqrt(deg(id)) * 1.7) * Math.min(u, 2.2);
+  const hubMin = u > 2.4 ? 9 : u > 1.7 ? 6 : u > 1.25 ? 3 : 0;   // 멀리서 볼수록 연결이 많은 개념만 이름을 붙인다
+  const fs = 11 * u, n1 = x => x.toFixed(1);
+  let edges = "", labels = "", nodes = "";
+  for (const e of D.edges) {
+    if (!vis.has(e.s) || !vis.has(e.o)) continue;
+    const a = P[e.s], b = P[e.o], hi = sel && (e.s === sel || e.o === sel);
+    const dash = e.p === "is_a" || e.p === "part_of";
+    edges += `<line class="edge${hi ? " hi" : near ? " dim" : ""}${dash ? " dash" : ""}" x1="${n1(a.x)}" y1="${n1(a.y)}" x2="${n1(b.x)}" y2="${n1(b.y)}"/>`;
+    if (hi) {
+      const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 1, ux = dx / d, uy = dy / d;
+      const tx = b.x - ux * (rad(e.o) + 2 * u), ty = b.y - uy * (rad(e.o) + 2 * u), s = 7 * u;   // 화살촉: 대상 원 바로 앞
+      edges += `<path class="arrow" d="M${n1(tx)},${n1(ty)} L${n1(tx - ux * s - uy * s * .45)},${n1(ty - uy * s + ux * s * .45)} L${n1(tx - ux * s + uy * s * .45)},${n1(ty - uy * s - ux * s * .45)} z"/>`;
+      const other = e.s === sel ? e.o : e.s;   // 같은 두 개념 사이 관계가 여럿이면 이름표를 한 줄로 합친다
+      (pairLabels[other] = pairLabels[other] || []).push((e.s === sel ? "→ " : "← ") + shortPred(e.p));
+    }
+  }
+  const order = egoMode ? Object.keys(ego.P) : [];   // 이웃한 살의 이름표가 겹치지 않게 번갈아 안쪽·바깥쪽에 둔다
+  for (const [other, ls] of Object.entries(pairLabels)) {
+    const a = P[sel], b = P[other], k = egoMode ? (order.indexOf(other) % 2 ? .48 : .72) : .5;
+    labels += `<text class="elabel" font-size="${n1(10 * u)}" stroke-width="${n1(3 * u)}" x="${n1(a.x + (b.x - a.x) * k)}" y="${n1(a.y + (b.y - a.y) * k - 3 * u)}">${esc(ls.join(" · "))}</text>`;
+  }
+  for (const c of D.concepts) {
+    if (!vis.has(c.id)) continue;
+    const p = P[c.id], r = rad(c.id), dim = near && !near.has(c.id);
+    const showLabel = !dim && (deg(c.id) >= hubMin || (near && near.has(c.id)) || query);
+    const max = egoMode ? 17 : 20, name = c.name.length > max ? c.name.slice(0, max - 1) + "…" : c.name;
+    // 주변만 볼 때: 가운데 개념은 이름을 아래에, 왼쪽 절반의 이웃은 이름을 왼쪽에 둔다
+    const at = egoMode && c.id === sel ? `text-anchor="middle" x="0" y="${n1(r + 15 * u)}"` : egoMode && p.x < 0 ? `text-anchor="end" x="${n1(-r - 4 * u)}" y="${n1(4 * u)}"` : `x="${n1(r + 4 * u)}" y="${n1(4 * u)}"`;
+    nodes += `<g class="node${c.id === sel ? " sel" : ""}${dim ? " dim" : ""}" data-id="${esc(c.id)}" transform="translate(${n1(p.x)},${n1(p.y)})"><circle r="${n1(r)}" fill="${COLORS[c.category]}"/>${showLabel ? `<text font-size="${n1(fs)}" stroke-width="${n1(3 * u)}" ${at}>${esc(name)}</text>` : ""}</g>`;
+  }
+  $("#center").innerHTML = `<svg id="g" viewBox="${vb.x} ${vb.y} ${vb.w} ${vb.h}" role="img" aria-label="개념 관계 그래프. 같은 내용을 왼쪽 목록과 오른쪽 상세에서 글로 볼 수 있습니다.">
+    ${edges}${nodes}${labels}</svg>
+    <div class="gtools"><span>점선 = 종류·일부 관계 · 원이 클수록 연결이 많음 · 원을 누르면 주변을 펼치고, 빈 곳을 누르면 전체로 돌아갑니다</span><button id="zin" aria-label="확대">＋</button><button id="zout" aria-label="축소">－</button><button id="zfit">전체 보기</button>
+    <button id="foc" class="${focus ? "on" : ""}" aria-pressed="${focus}" title="켜면 고른 개념과 바로 이어진 개념만 펼쳐 보여 줍니다">고른 개념 주변만 보기</button></div>`;
+  bindGraph();
+}
+
+function egoLayout(box) {   // 고른 개념을 가운데에, 이웃을 타원 위에 고르게 놓는다 (원래 배치의 방향 순서는 지킨다)
+  const c = pos[sel], nb = [...new Set([...out[sel].map(e => e.o), ...inn[sel].map(e => e.s)])].filter(i => i !== sel)
+    .sort((a, b) => Math.atan2(pos[a].y - c.y, pos[a].x - c.x) - Math.atan2(pos[b].y - c.y, pos[b].x - c.x));
+  const rx = Math.max(80, box.width / 2 - 185), ry = Math.max(110, box.height / 2 - 95), P = {[sel]: {x: 0, y: 0}};
+  nb.forEach((id, k) => { const a = -Math.PI / 2 + 2 * Math.PI * (k + .5) / nb.length, ring = nb.length > 18 && k % 2 ? .62 : 1; P[id] = {x: rx * ring * Math.cos(a), y: ry * ring * Math.sin(a)}; });
+  return P;
+}
+
+function bindGraph() {
+  const svg = $("#g");
+  const zoom = (k, cx, cy) => { const nw = Math.max(220, Math.min(4000, vb.w * k)), r = nw / vb.w; vb.x = cx - (cx - vb.x) * r; vb.y = cy - (cy - vb.y) * r; vb.w = nw; vb.h *= r; render(); };
+  const toSvg = e => { const b = svg.getBoundingClientRect(), s = Math.max(vb.w / b.width, vb.h / b.height); return {x: vb.x + vb.w / 2 + (e.clientX - b.left - b.width / 2) * s, y: vb.y + vb.h / 2 + (e.clientY - b.top - b.height / 2) * s, s}; };
+  $("#zin").onclick = () => zoom(.7, vb.x + vb.w / 2, vb.y + vb.h / 2);
+  $("#zout").onclick = () => zoom(1.4, vb.x + vb.w / 2, vb.y + vb.h / 2);
+  $("#zfit").onclick = () => { vb = null; ego = null; if (focus && sel) sel = null; render(); };
+  $("#foc").onclick = () => { focus = !focus; vb = null; ego = null; render(); };
+  svg.addEventListener("wheel", e => { e.preventDefault(); const p = toSvg(e); zoom(e.deltaY > 0 ? 1.12 : .89, p.x, p.y); }, {passive: false});
+  let drag = null;
+  svg.onpointerdown = e => {
+    const n = e.target.closest(".node"), p = toSvg(e);
+    drag = {id: n && n.dataset.id, sx: e.clientX, sy: e.clientY, ox: vb.x, oy: vb.y, s: p.s, moved: false};
+    svg.setPointerCapture(e.pointerId); if (!n) svg.classList.add("pan");
+  };
+  svg.onpointermove = e => {
+    if (!drag) { const n = e.target.closest(".node"); return tip(n && byId[n.dataset.id], e); }
+    const dx = e.clientX - drag.sx, dy = e.clientY - drag.sy;
+    if (Math.abs(dx) + Math.abs(dy) > 4) drag.moved = true;
+    if (!drag.moved) return;
+    if (drag.id) { const p = toSvg(e), P = ego ? ego.P : pos; P[drag.id].x = p.x; P[drag.id].y = p.y; const g = svg.querySelector(`.node[data-id="${CSS.escape(drag.id)}"]`); if (g) g.setAttribute("transform", `translate(${p.x},${p.y})`); }
+    else { vb.x = drag.ox - dx * drag.s; vb.y = drag.oy - dy * drag.s; svg.setAttribute("viewBox", `${vb.x} ${vb.y} ${vb.w} ${vb.h}`); }
+  };
+  svg.onpointerup = () => { const d = drag; drag = null; if (!d) return; if (!d.moved) pick(d.id || null); else render(); };
+  svg.onpointerleave = () => tip(null);
+}
+function tip(c, e) {
+  const t = $("#tip");
+  if (!c) { t.hidden = true; return; }
+  t.innerHTML = `<b>${esc(c.name)}</b><i>${esc(cats[c.category].label)} · ${esc(c.type)} · 관계 ${out[c.id].length + inn[c.id].length}개</i>${c.definition ? "<br>" + esc(c.definition) : ""}`;
+  t.hidden = false; t.style.left = Math.min(e.clientX + 14, innerWidth - 320) + "px"; t.style.top = (e.clientY + 14) + "px";
+}
+
+// ---------- 상세 ----------
+const srcChips = ids => ids.map(s => { const v = D.sections[s]; return v && v.url ? `<a class="src" href="${esc(v.url)}" target="_blank" rel="noopener" title="${esc(v.page + " — " + v.title)}">${esc(s)} ${esc(v.title.length > 18 ? v.title.slice(0, 17) + "…" : v.title)}</a>` : `<span class="src" title="${esc(v ? v.title : "")}">${esc(s)}</span>`; }).join("");
+const link = id => `<span class="cl" data-id="${esc(id)}">${esc(byId[id].name)}</span>`;
+const when = p => p.start && p.end ? `${p.start} ~ ${p.end}` : p.start ? `${p.start}부터` : `${p.end}까지`;
+function renderDetail() {
+  const el = $("#detail"), c = sel && byId[sel];
+  if (!c) {
+    el.innerHTML = `<h2>온톨로지 보는 법</h2><p class="def">정책 문서(챗봇이 답변 근거로 쓰는 요약 문서)에서 뽑은 개념과 그 관계입니다.</p>
+      <ul><li>원이나 왼쪽 목록을 누르면 정의·규칙·날짜·근거 섹션이 여기에 나옵니다.</li><li>근거 섹션을 누르면 공식 원문의 그 부분이 새 탭에서 열립니다.</li>
+      <li>위쪽 카테고리 단추로 보이는 범위를 고르고, 검색은 동의어와 본문까지 찾습니다.</li><li>보라색 상자는 문서에 없는 해석, 주황색 상자는 문서끼리 어긋나거나 모호한 점입니다.</li></ul>
+      <div class="lab">카테고리별 개념</div><table>${D.categories.map(k => `<tr><td><span class="dot" style="background:${COLORS[k.id]}"></span> ${esc(k.label)}</td><td class="num">${k.concepts}</td></tr>`).join("")}</table>`;
+    return;
+  }
+  let h = `<h2>${esc(c.name)}</h2><div class="tags"><span class="tag"><span class="dot" style="background:${COLORS[c.category]}"></span>${esc(cats[c.category].label)}</span><span class="tag" title="${esc(D.types[c.type] || "")}">${esc(c.type)}</span>${c.anchor ? '<span class="tag">문서에 정의 없음 (기본 용어)</span>' : ""}${c.ambiguous ? '<span class="tag">뜻이 여러 가지</span>' : ""}</div>`;
+  if (c.definition) h += `<div class="def">${esc(c.definition)}</div>`;
+  if (c.synonyms.length) h += `<div class="lab">다른 표현</div><div>${c.synonyms.map(esc).join(" · ")}</div>`;
+  for (const [k, label] of STMT) if (c[k].length)
+    h += `<div class="lab">${label}</div><${k === "steps" ? "ol" : "ul"}>${c[k].map(s => `<li>${esc(s.text)} ${srcChips(s.sources)}</li>`).join("")}</${k === "steps" ? "ol" : "ul"}>`;
+  for (const x of c.extra) h += `<div class="lab">${esc(x.label)}</div><ul>${x.items.map(i => `<li>${byId[i] ? link(i) : esc(i)}</li>`).join("")}</ul>`;
+  if (c.periods.length) h += `<div class="lab">날짜</div>${c.periods.map(p => `<div class="per"><b>${esc(p.what)}</b><span class="num">${esc(when(p))}</span><span class="note">${esc(p.tz)}</span></div>`).join("")}`;
+  for (const i of c.interpretations) h += `<div class="lab">해석 (문서에 직접 쓰인 말이 아님)</div><div class="box interp">${esc(i.text)}${i.basis ? `<div class="note">근거: ${esc(i.basis)}</div>` : ""}</div>`;
+  if (c.conflict_note) h += `<div class="lab">⚠ 어긋나거나 모호한 점</div><div class="box warn">${esc(c.conflict_note)}</div>`;
+  if (c.sources.length) h += `<div class="lab">근거 섹션</div><div>${srcChips(c.sources)}</div>`;
+  const rel = (e, other, arrow) => `<span class="rel">${arrow} ${link(other)} <span class="note">${esc(D.predicates[e.p] || e.p)}${e.note ? " · " + esc(e.note) : ""}</span> ${srcChips(e.sources)}</span>`;
+  if (out[c.id].length) h += `<div class="lab">이 개념에서 나가는 관계 (${out[c.id].length})</div>${out[c.id].map(e => rel(e, e.o, "→")).join("")}`;
+  if (inn[c.id].length) h += `<div class="lab">이 개념으로 들어오는 관계 (${inn[c.id].length})</div>${inn[c.id].map(e => `<span class="rel">${link(e.s)} → <span class="note">이 개념${esc(D.predicates[e.p] || e.p)}${e.note ? " · " + esc(e.note) : ""}</span> ${srcChips(e.sources)}</span>`).join("")}`;
+  h += `<div class="note" style="margin-top:18px">파일: ${esc(cats[c.category].file)} · 개념 ID <code>${esc(c.id)}</code></div>`;
+  el.innerHTML = h; el.scrollTop = 0;
+}
+document.addEventListener("click", e => { const l = e.target.closest(".cl"); if (l) pick(l.dataset.id, true); });
+
+// ---------- 날짜 ----------
+function renderDates(vis) {
+  const today = new Date().toISOString().slice(0, 10);
+  const rows = D.concepts.filter(c => vis.has(c.id)).flatMap(c => c.periods.map(p => ({c, p, key: p.start || p.end})))
+    .sort((a, b) => a.key.localeCompare(b.key));
+  $("#center").innerHTML = `<h2>날짜 모아 보기</h2><p class="note">문서에 적힌 날짜를 시작 순으로 늘어놓았습니다. 오늘(${today}) 기준으로 끝난 것은 흐리게 보입니다. 시간 기준은 문서에 적힌 그대로입니다.</p>
+    <table class="dates"><colgroup><col style="width:25%"><col style="width:27%"><col style="width:26%"><col style="width:22%"></colgroup><tr><th>기간</th><th>무엇의 날짜</th><th>개념</th><th>시간 기준</th></tr>${rows.map(({c, p}) =>
+      `<tr class="${(p.end || p.start).slice(0, 10) < today ? "past" : ""}"><td class="when">${esc(p.start || "")}${p.start && p.end ? "<br>~ " : ""}${esc(p.end || "")}${p.start && p.end ? "" : p.start ? "부터" : "까지"}</td><td>${esc(p.what)}</td><td><span class="dot" style="background:${COLORS[c.category]}"></span> ${link(c.id)}</td><td>${esc(p.tz)}</td></tr>`).join("") || `<tr><td colspan="4" class="none">날짜가 있는 개념이 없습니다.</td></tr>`}</table>`;
+}
+
+// ---------- 주의할 점 ----------
+function renderCaution(vis) {
+  const cs = D.concepts.filter(c => vis.has(c.id));
+  const conf = cs.filter(c => c.conflict_note), interp = cs.filter(c => c.interpretations.length);
+  let h = `<h2>주의할 점</h2><p class="note">AI가 추측하면 안 되는 내용, 문서끼리 어긋나는 내용, 문서에 없는 해석을 모았습니다.</p>`;
+  h += `<div class="card"><h3>⚠ 어긋나거나 모호한 점 (${conf.length})</h3>${conf.map(c => `<div class="rel">${link(c.id)} <span class="note">${esc(cats[c.category].label)}</span><div class="box warn">${esc(c.conflict_note)}</div></div>`).join("") || '<span class="note">없음</span>'}</div>`;
+  h += `<div class="card"><h3>해석 (${interp.reduce((n, c) => n + c.interpretations.length, 0)})</h3>${interp.map(c => c.interpretations.map(i => `<div class="rel">${link(c.id)}<div class="box interp">${esc(i.text)}${i.basis ? `<div class="note">근거: ${esc(i.basis)}</div>` : ""}</div></div>`).join("")).join("") || '<span class="note">없음</span>'}</div>`;
+  for (const k of D.categories) if (!off.has(k.id) && k.unknowns.length)
+    h += `<div class="card"><h3><span class="dot" style="background:${COLORS[k.id]}"></span>${esc(k.label)} — 문서에 없는 정보 (${k.unknowns.length})</h3><ul>${k.unknowns.map(u => `<li>${esc(u)}</li>`).join("")}</ul></div>`;
+  $("#center").innerHTML = h;
+}
+
+// ---------- 검사 ----------
+function renderCheck() {
+  let h = `<h2>검사</h2><p class="note">같은 검사를 터미널에서 <code>make ontology-check</code> 로 돌릴 수 있습니다.</p>`;
+  h += `<div class="card"><h3>${D.issues.length ? `<span class="err">✕ 문제 ${D.issues.length}건</span>` : '<span class="okline">✓ 문제 없음</span>'}</h3>${D.issues.length ? `<table><tr><th>위치</th><th>내용</th></tr>${D.issues.map(i => `<tr><td>${esc(i.where)}</td><td>${esc(i.message)}</td></tr>`).join("")}</table>` : '<span class="note">모든 근거 섹션 ID·개념·관계·종류가 정의돼 있습니다.</span>'}</div>`;
+  h += `<div class="card"><h3>문서 섹션이 온톨로지에 얼마나 연결됐나</h3><table><tr><th>카테고리</th><th>개념</th><th>연결된 섹션</th><th>문서에 없는 정보</th><th>버전</th><th>확인일</th></tr>${D.categories.map(k => `<tr><td><span class="dot" style="background:${COLORS[k.id]}"></span> ${esc(k.label)}</td><td class="num">${k.concepts}</td><td class="num">${k.sections ? `${k.cited} / ${k.sections}` : "—"}</td><td class="num">${k.unknowns.length}</td><td class="num">${esc(k.version)}</td><td class="num">${esc(k.checked)}</td></tr>`).join("")}</table>
+    ${D.uncited.length ? `<p>아직 근거로 쓰이지 않은 섹션: ${srcChips(D.uncited)}</p>` : ""}</div>`;
+  const byType = {}; for (const c of D.concepts) byType[c.type] = (byType[c.type] || 0) + 1;
+  h += `<div class="card"><h3>개념 종류</h3><table><tr><th>종류</th><th>뜻</th><th>개수</th></tr>${Object.entries(D.types).map(([t, d]) => `<tr><td>${esc(t)}</td><td>${esc(d)}</td><td class="num">${byType[t] || 0}</td></tr>`).join("")}</table></div>`;
+  const byPred = {}; for (const e of D.edges) byPred[e.p] = (byPred[e.p] || 0) + 1;
+  h += `<div class="card"><h3>관계 종류</h3><table><tr><th>관계</th><th>읽는 법 (A → B)</th><th>개수</th></tr>${Object.entries(D.predicates).map(([p, d]) => `<tr><td><code>${esc(p)}</code></td><td>B${esc(d)}</td><td class="num">${byPred[p] || 0}</td></tr>`).join("")}</table></div>`;
+  $("#center").innerHTML = h;
+}
+
+// ---------- 조작 ----------
+$("#views").onclick = e => { const b = e.target.closest("button"); if (b) { view = b.dataset.view; vb = null; ego = null; render(); } };
+$("#legend").onclick = e => { const b = e.target.closest("button"); if (!b) return; const c = b.dataset.cat; off.has(c) ? off.delete(c) : off.add(c); render(); };
+$("#q").oninput = e => { query = e.target.value.trim().toLowerCase(); render(); };
+addEventListener("resize", () => { if (D && view === "graph") { vb = null; ego = null; render(); } });
+addEventListener("hashchange", () => { const h = decodeURIComponent(location.hash.slice(1)); if (byId[h] && h !== sel) { sel = h; if (!focus && vb) centerOn(h); render(); } });
+load();
+</script>
+</body>
+</html>
