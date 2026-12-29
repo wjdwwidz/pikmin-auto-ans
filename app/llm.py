@@ -127,6 +127,20 @@ CATEGORIES = {
 - 문서는 네 개다: 공지(J-), 참가 안내 페이지(PJ-), 온라인 이벤트 공지(TC-), 유료 라이브 이벤트 등록 방법 도움말(LE-). 온라인 이벤트 세부는 TC-로, 티켓 구매 절차는 LE-로 답한다.
 - 보상 미지급, 결제·환불·일시 변경 요청은 status를 "needs_review"로 둔다.""",
     },
+    "flower-forecast-jan27": {
+        "added": "2026-12-29",
+        "label": "1월의 빅 플라워 예보",
+        "thumbnail": "https://lh3.googleusercontent.com/-WafWvMdhqfdo4Ue0XCooicf_EG5hqxzWt9MyWNwNR6xflO_7ojvF9MqKQ-l8VBtQUOonzSI7nyawZPJaomltUqnv2fLK0Rx-o6SUfWYow",
+        "scope": "1월 이달의 꽃(크로커스)·빅 플라워 예보·정수·커뮤니티 데이 일정",
+        "topics": "1월 이달의 꽃 크로커스(하양·노랑·파랑), 크로커스 피크민 버섯 전투 강화, 1월에 빅 플라워로 필 수 있는 꽃 "
+                  "(매화꽃·수선화·포인세티아·호접란·애기괭이밥·크로커스), 1월에 버섯 과일에서 얻는 정수, 1월 커뮤니티 데이(1/9~10), 앱 v159.5 이상",
+        "guide": {"title": "1월의 빅 플라워 예보 공지",
+                  "url": "https://pikminbloom.com/ko/news/jan27-flowerforecast"},
+        "rules": """- 1월 커뮤니티 데이는 날짜(1/9~10)만 공개됐다. 세부 내용(보너스·배지·티켓 등)은 추후 공개라고 답하고 지어내지 않는다.
+  12월 커뮤니티 데이의 내용을 1월 것처럼 답하지 않는다.
+- 빅 플라워가 어떤 꽃으로 필지는 '가능성'이다. 확정이나 확률을 말하지 않는다.
+  심는 것은 일반 꽃잎(하양·노랑·빨강·파랑)이다. 특정 꽃의 꽃잎을 심으면 그 꽃이 핀다고 말하지 않는다.""",
+    },
 }
 
 
